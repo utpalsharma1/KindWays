@@ -34,6 +34,36 @@ npm.cmd run test:service
 npm.cmd run package:aws
 ```
 
-The service suite uses a local emulator and test identities. It includes 20 paired attempts and an isolated browser context per role. The emulator serializes the actual storage operations. The tests cannot reproduce all AWS concurrency or authentication behavior. For a public smoke check, set `KW_SITE` to the deployed Site URL including its trailing slash and run `npm.cmd run test:cloud`. This checks the login redirect and anonymous rejection. Use the phone test above to verify real authenticated writes.
+The service suite uses a local emulator and test identities. It includes 20 paired attempts and an isolated browser context per role. The emulator serializes the actual storage operations. The tests cannot reproduce all AWS concurrency or authentication behavior. For a public smoke check, set `KW_SITE` to the deployed Site
+URL including its trailing slash and run `npm.cmd run test:cloud`. This checks the login redirect and anonymous rejection. Use the phone test above to verify real authenticated writes.
 
 The deployment artifact is `design/dist/kindways.zip`. The infrastructure template initially installs a placeholder. Publish the artifact with the restricted deployer identity after verifying the target account and region. Updating the stack can restore the placeholder, so check the function after infrastructure changes. Keep the test stack only as long as needed. Deleting it also removes its database and user pool.
+
+
+
+
+
+Real-World Testing
+Concurrent Pickup Claims
+Tested by: Utpal Sharma and Kartik Singh
+
+Objective: Verify that two volunteers cannot reserve the
+same blanket bundle simultaneously.
+
+Test procedure
+Signed in using two separate volunteer accounts on two smartphones.
+Selected the same pickup containing 30 blankets.
+Attempted to confirm both pickup claims simultaneously.
+Observed the reservation results on both devices.
+
+Results
+| Test case | Expected result | Actual result | Status |
+|-----------|-----------------|---------------|--------|
+| Simultaneous pickup claims | One successful reservation | One successful reservation | PASS |
+| Duplicate reservation | Rejected | Rejected | PASS |
+
+Why this matters
+During winter relief operations, multiple volunteers may respond
+to the same pickup request. Preventing duplicate reservations
+helps avoid unnecessary journeys, conflicting commitments and
+misallocation of limited supplies.
