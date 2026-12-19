@@ -27,7 +27,9 @@ export function Field({
   original,
   onPreview,
   onStop,
+  allowLocation = true,
 }: {
+  allowLocation?: boolean
   s: State
   route: Stop[]
   trip: Trip
@@ -307,20 +309,22 @@ export function Field({
           </button>
         )}
         <div className="kwTools">
-          <button
-            className={geo.active ? 'active' : ''}
-            aria-label={label}
-            title={label}
-            onClick={() => {
-              if (geo.active) {
-                geo.stop()
-                reset()
-              } else geo.start()
-            }}
-          >
-            {geo.active ? <X size={16} /> : <LocateFixed size={17} />}
-            <span>{label}</span>
-          </button>
+          {allowLocation && (
+            <button
+              className={geo.active ? 'active' : ''}
+              aria-label={label}
+              title={label}
+              onClick={() => {
+                if (geo.active) {
+                  geo.stop()
+                  reset()
+                } else geo.start()
+              }}
+            >
+              {geo.active ? <X size={16} /> : <LocateFixed size={17} />}
+              <span>{label}</span>
+            </button>
+          )}
           <button
             aria-label={full ? 'Close full map' : 'Expand map'}
             onClick={() => expand(!full)}
@@ -401,13 +405,15 @@ export function Field({
             Fictional stops on real streets. Estimates use assumed driving
             speeds and omit traffic and turn restrictions. For practice only.
           </p>
-          <p>
-            {geo.fix
-              ? 'GPS accuracy ±' + Math.round(geo.fix.accuracy) + ' m. '
-              : ''}
-            Locate me keeps your position on this device. Stop GPS or leave the
-            map to end it.
-          </p>
+          {allowLocation && (
+            <p>
+              {geo.fix
+                ? 'GPS accuracy ±' + Math.round(geo.fix.accuracy) + ' m. '
+                : ''}
+              Locate me keeps your position on this device. Stop GPS or leave
+              the map to end it.
+            </p>
+          )}
           <button onClick={getData}>Download map data · ODbL 1.0</button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { Tour } from './Guided'
 import {
   useState,
   useRef,
@@ -2070,6 +2071,23 @@ function App({ live }: { live?: Session }) {
     </FieldTrip.Provider>
   )
 }
-createRoot(document.getElementById('root')!).render(
-  connected ? <Live App={App} /> : <App />,
-)
+function isTour() {
+  const params = new URLSearchParams(location.search)
+  return location.hash === '#try' && !params.has('code') && !params.has('error')
+}
+function Root() {
+  const [tour, setTour] = useState(isTour)
+  useEffect(() => {
+    const sync = () => setTour(isTour())
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  function exit() {
+    history.replaceState(null, '', location.pathname + location.search)
+    setTour(false)
+    window.scrollTo(0, 0)
+  }
+  if (tour) return <Tour exit={exit} />
+  return connected ? <Live App={App} /> : <App />
+}
+createRoot(document.getElementById('root')!).render(<Root />)

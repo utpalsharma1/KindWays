@@ -1,0 +1,601 @@
+.kwGuide {
+  width: min(1180px, 90%);
+  margin: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+.kwGuide .brand {
+  font:
+    800 27px Jakarta,
+    sans-serif;
+  letter-spacing: -1.6px;
+  gap: 7px;
+}
+.kwGuide .brand svg {
+  width: 40px;
+  height: 40px;
+}
+.kwHead,
+.kwProgress,
+.kwId,
+.kwClaimRow,
+.kwLedger > div,
+.kwTotal {
+  display: flex;
+  align-items: center;
+}
+.kwHead {
+  height: clamp(76px, 11vh, 110px);
+  justify-content: space-between;
+  gap: 14px;
+}
+.kwHead .secondary,
+.kwExit {
+  width: auto;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 19px;
+  border: 1px solid #d6d0de;
+  border-radius: 99px;
+  font-size: 15px;
+}
+.kwExit:hover,
+.kwProgress button:hover {
+  background: white;
+}
+.kwHero,
+.kwSpread {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 43fr 57fr;
+  gap: 5%;
+  margin: auto 0;
+  padding: 30px 0 7vh;
+}
+.kwIntro {
+  padding: 0 0 0 2%;
+}
+.kwPoster,
+.kwVisual {
+  border-radius: 36px;
+  overflow: hidden;
+  box-shadow: 0 20px 42px -22px #43346235;
+}
+.kwPoster {
+  aspect-ratio: 1.16;
+  background: #47398d;
+}
+.winterRoad {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.kwKicker,
+.kwIntro small,
+.kwTag,
+.kwFoot {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+  letter-spacing: -0.18px;
+  font-weight: 600;
+}
+.kwKicker {
+  color: #5733b9;
+  font-weight: 720;
+}
+.kwIntro h1 {
+  font-size: clamp(52px, 5.6vw, 78px);
+  line-height: 1.06;
+  letter-spacing: -0.055em;
+  margin: 22px 0;
+}
+.kwIntro em {
+  color: var(--purple);
+  font-style: normal;
+}
+.kwIntro p,
+.kwScript > p {
+  font-size: clamp(17px, 1.45vw, 20px);
+  line-height: 1.57;
+  letter-spacing: -0.4px;
+  max-width: 420px;
+}
+.kwIntro .primary {
+  width: auto;
+  min-width: 234px;
+  gap: 26px;
+  margin: 34px 0 16px;
+  height: 60px;
+  font-size: 18px;
+  padding: 0 28px;
+  border-radius: 18px;
+}
+.kwIntro small,
+.kwFoot {
+  font-size: 13px;
+  color: #696276;
+  font-weight: 500;
+}
+.kwTry {
+  max-width: 1090px;
+}
+.kwTag {
+  margin-right: auto;
+  border-radius: 40px;
+  background: #ece6ff;
+  color: #4d329b;
+  padding: 6px 13px;
+  font-size: 13px;
+}
+.kwProgress {
+  gap: 20px;
+  max-width: 840px;
+  margin: 14px auto 20px;
+  width: 100%;
+}
+.kwProgress button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #493b66;
+  flex-shrink: 0;
+}
+.kwProgress ol {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+.kwProgress li {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+  color: #716b7b;
+}
+.kwProgress li::after {
+  content: '';
+  height: 5px;
+  display: block;
+  background: #e0dce6;
+  border-radius: 5px;
+  margin-top: 9px;
+}
+.kwProgress li.active::after {
+  background: var(--purple);
+}
+.kwProgress li.active {
+  color: var(--deep);
+}
+.kwProgress li[aria-current='step'] {
+  font-weight: 800;
+}
+.kwSpread {
+  grid-template-columns: 52fr 48fr;
+  gap: 6%;
+  padding: 18px 0 32px;
+}
+.kwVisual {
+  background: white;
+  min-width: 0;
+  position: relative;
+  border: 1px solid #e7e2ec;
+  border-radius: 28px;
+}
+.kwVisual.withMap {
+  height: clamp(420px, 57vh, 550px);
+  overflow: visible;
+}
+.kwVisual .city.field:not(.fieldFull) {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+}
+.kwVisual .city.field .kwTools button svg {
+  display: block;
+}
+.kwVisual .kwTools button {
+  min-width: 40px;
+}
+.kwPinNote {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 70px;
+  background: var(--ink);
+  color: white;
+  font-size: 13px;
+  border-radius: 14px;
+  min-height: 44px;
+  white-space: nowrap;
+  padding: 0 12px;
+  z-index: 3;
+}
+.kwGuide .kwPinNote:active {
+  transform: translateX(-50%);
+}
+.kwScript {
+  padding-right: 6%;
+}
+.kwScript h1 {
+  font-size: clamp(36px, 3.6vw, 49px);
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+  outline: none;
+  margin: 16px 0;
+}
+.kwScript > p {
+  font-size: clamp(16px, 1.35vw, 18px);
+}
+.kwChoices {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+}
+.kwChoices button {
+  min-height: 52px;
+  height: auto;
+  padding: 12px;
+}
+.kwOptions {
+  display: flex;
+  gap: 10px;
+}
+.kwOptions button {
+  flex: 1;
+  border: 1px solid #d7d1df;
+  background: white;
+  border-radius: 14px;
+}
+.kwOptions button[aria-pressed='true'] {
+  background: #eeeaff;
+  color: var(--deep);
+  border-color: var(--purple);
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+.kwFoot {
+  justify-content: center;
+  text-align: center;
+  margin: 16px auto 0;
+}
+.kwBundle {
+  aspect-ratio: 2.15;
+  overflow: hidden;
+}
+.kwClaimList,
+.kwBill {
+  padding: 24px 32px;
+}
+.kwId {
+  justify-content: space-between;
+  font-weight: 750;
+  letter-spacing: -0.4px;
+  font-size: 17px;
+}
+.kwId b {
+  background: #f5f2f9;
+  color: #655c75;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font:
+    650 13px Inter,
+    sans-serif;
+}
+.kwClaimRow,
+.kwLedger > div {
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.kwClaimRow > span:last-child {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  color: #625a71;
+  font-weight: 600;
+}
+.kwClaimRow > span.kwWin {
+  color: var(--green);
+  background: var(--mint);
+  padding: 5px 10px;
+  border-radius: 18px;
+}
+.kwClaimRow .initial {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.kwTotal {
+  font:
+    800 54px Jakarta,
+    sans-serif;
+  gap: 15px;
+  color: var(--green);
+  margin-top: 25px;
+  justify-content: center;
+  letter-spacing: -3px;
+}
+.kwHandover .kwTotal {
+  color: var(--purple);
+}
+.kwBill > p {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.kwLedger > div {
+  font-weight: 600;
+}
+.kwLedger svg {
+  width: 20px;
+  color: var(--purple);
+}
+.kwLedger b {
+  margin-left: auto;
+}
+.kwBill details {
+  margin-top: 22px;
+  font-size: 14px;
+}
+.kwBill summary {
+  cursor: pointer;
+  color: var(--deep);
+  font-weight: 700;
+  padding: 12px 0;
+}
+.kwEvent {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.kwEvent p {
+  font-size: 14px;
+}
+.kwSr {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kwVan {
+    animation: kwRoll 0.95s cubic-bezier(0.18, 0.82, 0.25, 1) both;
+  }
+  @keyframes kwRoll {
+    from {
+      transform: translateX(-118px);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  .kwScript,
+  .kwTotal,
+  .kwWin {
+    animation: kwRise 0.25s ease-out both;
+  }
+  @keyframes kwRise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kwGuide * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 840px) {
+  .kwGuide {
+    width: min(92%, 550px);
+    padding-bottom: 18px;
+  }
+  .kwHead {
+    height: 72px;
+    gap: 10px;
+  }
+  .kwGuide .brand {
+    font-size: 22px;
+    letter-spacing: -1.3px;
+    gap: 4px;
+  }
+  .kwGuide .brand svg {
+    width: 32px;
+    height: 32px;
+  }
+  .kwHead .secondary,
+  .kwExit {
+    padding: 8px 15px;
+    font-size: 14px;
+  }
+  .kwHero,
+  .kwSpread {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+    padding: 8px 0 18px;
+  }
+  .kwPoster {
+    order: -1;
+    border-radius: 24px;
+    aspect-ratio: auto;
+    height: clamp(204px, 34svh, 360px);
+    min-height: min(53vw, 310px);
+  }
+
+  .kwIntro {
+    padding: 0 3px;
+  }
+  .kwIntro h1 {
+    font-size: clamp(38px, 10.8vw, 55px);
+    line-height: 1.08;
+    margin: 12px 0;
+  }
+  .kwIntro p {
+    font-size: 17px;
+  }
+  .kwIntro .primary {
+    margin: 22px 0 13px;
+    width: 100%;
+    height: 55px;
+    font-size: 16px;
+    gap: 12px;
+  }
+  .kwIntro small {
+    justify-content: center;
+  }
+  .kwTag {
+    font-size: 11px;
+    padding: 5px 8px;
+    margin: 0;
+  }
+  .kwExit {
+    padding: 0 8px;
+    border: none;
+    gap: 4px;
+  }
+  .kwTry .kwHead {
+    height: 62px;
+  }
+  .kwProgress {
+    margin: 0 auto 10px;
+    gap: 3px;
+  }
+  .kwProgress li {
+    font-size: 11px;
+  }
+  .kwProgress li::after {
+    margin-top: 6px;
+    height: 4px;
+  }
+  .kwProgress ol {
+    gap: 4px;
+  }
+  .kwProgress button {
+    width: 36px;
+  }
+  .kwSpread {
+    margin: 0;
+    gap: 20px;
+    padding: 0;
+  }
+  .kwVisual {
+    border-radius: 21px;
+  }
+  .kwVisual.withMap {
+    height: clamp(248px, 35svh, 355px);
+  }
+  .kwClaimList,
+  .kwBill {
+    padding: 16px 18px;
+  }
+  .kwBundle {
+    aspect-ratio: 2.35;
+  }
+  .kwId {
+    font-size: 15px;
+  }
+  .kwClaimRow,
+  .kwLedger > div {
+    padding-top: 9px;
+    margin-top: 9px;
+    font-size: 14px;
+    gap: 9px;
+  }
+  .kwClaimRow > span:last-child {
+    font-size: 13px;
+  }
+  .kwClaimRow .initial,
+  .kwClaimRow svg[width='40'] {
+    width: 32px;
+    height: 32px;
+  }
+  .kwScript {
+    padding: 0 4px;
+  }
+  .kwKicker {
+    font-size: 13px;
+  }
+  .kwScript h1 {
+    font-size: clamp(28px, 7.6vw, 35px);
+    margin: 9px 0;
+  }
+  .kwScript > p {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .kwChoices {
+    margin-top: 17px;
+    gap: 9px;
+  }
+  .kwChoices button {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  .kwTotal {
+    font-size: 42px;
+    margin-top: 13px;
+  }
+  .kwBill > p {
+    margin-bottom: 16px;
+  }
+  .kwBill details {
+    margin-top: 10px;
+  }
+  .kwFoot {
+    font-size: 11px;
+  }
+}
+@media (max-width: 369px) {
+  .kwTry .brand {
+    font-size: 18px;
+  }
+  .kwTry .brand svg {
+    width: 24px;
+  }
+  .kwHead {
+    gap: 4px;
+  }
+  .kwTag {
+    font-size: 10px;
+  }
+  .kwProgress li {
+    font-size: 10px;
+  }
+  .kwProgress button {
+    width: 30px;
+  }
+}
+
+.kwGuide .kwPinNote {
+  z-index: 101;
+}
+.kwVisual:has(.fieldFull) .kwPinNote {
+  position: fixed;
+  top: 80px;
+}
+.kwGuide .kwPinNote:active:not(:disabled) {
+  transform: translateX(-50%);
+}
+.kwChoices .kwCountHint {
+  text-align: center;
+  color: #514663;
+  font-size: 14px;
+  font-weight: 600;
+}
+.kwGuide .kwChoices .primary {
+  font-weight: 700;
+}

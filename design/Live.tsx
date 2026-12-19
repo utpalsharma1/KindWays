@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ComponentType } from 'react'
+import { Welcome } from './Guided'
 import { Mark } from './Art'
 import { LogIn, RefreshCcw, ShieldCheck } from 'lucide-react'
 import type { State, Role, Action } from './model'
@@ -119,7 +120,7 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
     if (result.status >= 500 || result.status === 429) throw Error()
     return { ok: result.ok, value }
   }
-  async function refresh():Promise<void> {
+  async function refresh(): Promise<void> {
     if (!token.current || running.current) return
     running.current = true
     try {
@@ -192,6 +193,7 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
       return () => clearTimeout(timer)
     }
   }, [info])
+  if (!snap && !signed && !status) return <Welcome login={login} />
   if (!snap)
     return (
       <main className="signin">

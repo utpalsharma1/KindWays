@@ -2,6 +2,17 @@
 
 KindWays coordinates a practice winter relief delivery of 30 blankets from Udaan Centre. Two volunteers can try to take the same bundle. If the first shelter needs fewer blankets, dispatch can offer one extra stop. The driver decides whether to take the detour.
 
+## Try a delivery in about a minute
+
+[Open the interactive walkthrough](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/#try) or [sign in to the team workspace](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/).
+
+1. Run both claims for KW-104 and see which volunteer gets the pickup.
+2. Release 30 blankets. Choose how many Asha still needs after a donation.
+3. Compare the original and proposed routes in Haldwani. Accept a stop at Seva or decline and return the surplus.
+4. Confirm each handover, check the final count and try the other route.
+
+The guided simulation runs in memory in one tab. It uses the delivery rules in [model.ts](design/model.ts) and the bundled street map. Riya goes first in this example. The simulation makes no delivery API calls, requests no location access and resets on reload. Use the two-phone test below to check real contention on AWS.
+
 ## Run the two-phone test
 
 Open the **Site** output of the Mumbai `kindways-app` CloudFormation stack on both phones. Use two separate signed-in sessions. Use the app accounts below, never AWS console credentials. The first sign-in prompts each participant to choose their own test password. Keep the temporary credentials outside Git, the video and screenshots.
@@ -30,9 +41,12 @@ From `design`, use Node 24 and a Python virtual environment with `moto[server]>=
 npm.cmd ci
 npx.cmd playwright install chromium
 npm.cmd run review
+npm.cmd run test:tour
 npm.cmd run test:service
 npm.cmd run package:aws
 ```
+
+The walkthrough test runs both routes at four viewport sizes, checks keyboard input, scans selected phone screens for accessibility issues and rejects extra network requests. With KW_SITE set to the test stack URL, run `node checks/tour.mjs --published` after packaging to check that AWS serves the same build under its content security policy.
 
 The service suite uses a local emulator and test identities. It includes 20 paired attempts and an isolated browser context per role. The emulator serializes the actual storage operations. The tests cannot reproduce all AWS concurrency or authentication behavior. For a public smoke check, set `KW_SITE` to the deployed Site
 URL including its trailing slash and run `npm.cmd run test:cloud`. This checks the login redirect and anonymous rejection. Use the phone test above to verify real authenticated writes.

@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build && node checks/export.mjs",
     "package:aws": "npm run build && node server/build.mjs",
     "test:service": "node --experimental-strip-types checks/backend.mjs && node --experimental-strip-types checks/paired.mjs",
+    "test:tour": "node checks/tour.mjs",
     "test:cloud": "node checks/cloud.mjs",
     "test": "node --experimental-strip-types --test checks/*.test.mjs",
     "review": "npm run build && npm test && node checks/render.mjs && node checks/flows.mjs && node checks/gallery.mjs"
