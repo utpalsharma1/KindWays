@@ -1,0 +1,39 @@
+# KindWays
+
+KindWays coordinates a practice winter relief delivery of 30 blankets from Udaan Centre. Two volunteers can try to take the same bundle. If the first shelter needs fewer blankets, dispatch can offer one extra stop. The driver decides whether to take the detour.
+
+## Run the two-phone test
+
+Open the **Site** output of the Mumbai `kindways-app` CloudFormation stack on both phones. Use two separate signed-in sessions. Use the app accounts below, never AWS console credentials. The first sign-in prompts each participant to choose their own test password. Keep the temporary credentials outside Git, the video and screenshots.
+
+1. Sign into one phone as `riya` and the other as `rahul`. Both should see KW-104 in the same round. Select **Claim this pickup** on both before confirming.
+2. Press **Confirm pickup claim** together. Look for one **Pickup reserved** and one **Pickup taken**. Refresh both screens. The winner should stay the same. The losing volunteer should have no pickup controls.
+3. As `imran`, verify 30 on the shelf, 30 reserved and zero available. Count and release 30 to the named winner.
+4. As `meera`, change Asha's remaining physical shortage to 10. As `neha`, send the proposed route. As the winning volunteer, accept while parked.
+5. Report 20 at Seva. As `arjun`, count and confirm 20. Report 10 at Asha and confirm as `meera`. Review the completed trip and its activity. To repeat, the coordinator can start a new practice round after resolving open cases. The previous round is archived.
+
+Use separate browser profiles for the additional roles, or sign out before switching. A visible tab refreshes every four seconds. Actual sign-ins and state changes require a network connection. Do not enter real shelter or beneficiary data.
+
+## What runs on AWS
+
+The public page and two protected routes share an API Gateway HTTP API and a single Node Lambda. The Lambda serves the bundled React app at the root. Cognito handles sign-in with authorization code and PKCE. API Gateway checks the JWT and scope. Lambda checks the access token type, issuer, app client and server-side role mapping. An immutable subject identifies the claimant. This version uses a fixed roster of six named test accounts.
+
+The service reads six DynamoDB items together for the trip, stock, two shelters and two drivers. Each update checks their previous versions, commits a command result and audit event, and creates a reservation, receipt or case record when applicable. The client holds the request ID in session storage while the outcome is unknown. Retrying a committed command returns its original result. An altered payload with that ID is rejected. Phone and caretaker confirmations share the same handover reference.
+
+This is one synthetic bundle per round. All six items share one revision, so concurrent edits can require a fresh review. The volunteer map uses a Haldwani street extract with fictional stops, optional device-local GPS and estimated driving times. See [the map guide](design/MAP.md) for the route model, data licence, test steps and limitations. Case deadlines and follow-up calls are illustrative. The named handoff to Dev is a demonstration record. No separate Dev login, real dispatch contact, navigation service or beneficiary registry is included. The standalone HTML in the design project is a separate offline prototype.
+
+## Reproduce the checks
+
+From `design`, use Node 24 and a Python virtual environment with `moto[server]>=5,<6`. Set `KW_PYTHON` to that environment's Python executable if needed.
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+npm.cmd run review
+npm.cmd run test:service
+npm.cmd run package:aws
+```
+
+The service suite uses a local emulator and test identities. It includes 20 paired attempts and an isolated browser context per role. The emulator serializes the actual storage operations. The tests cannot reproduce all AWS concurrency or authentication behavior. For a public smoke check, set `KW_SITE` to the deployed Site URL including its trailing slash and run `npm.cmd run test:cloud`. This checks the login redirect and anonymous rejection. Use the phone test above to verify real authenticated writes.
+
+The deployment artifact is `design/dist/kindways.zip`. The infrastructure template initially installs a placeholder. Publish the artifact with the restricted deployer identity after verifying the target account and region. Updating the stack can restore the placeholder, so check the function after infrastructure changes. Keep the test stack only as long as needed. Deleting it also removes its database and user pool.
