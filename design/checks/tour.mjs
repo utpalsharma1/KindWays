@@ -24,7 +24,7 @@ if (published) {
   )
   assert.ok(headers['content-security-policy'])
   assert.ok(
-    html.replace(/<meta name="kw-(client|host)" content="[^"]+">/g, '') ===
+    html.replace(/<meta name="kw-(client|host|community|community-host)" content="[^"]+">/g, '') ===
       local,
     'Published app must match local package',
   )

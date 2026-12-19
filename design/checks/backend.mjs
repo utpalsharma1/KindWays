@@ -3,6 +3,7 @@ import {emulator} from './emulator.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {CreateTableCommand,DynamoDBClient,ScanCommand,DeleteTableCommand} from '@aws-sdk/client-dynamodb'
+import {directory} from '../server/members.mjs'
 import {dynamo} from '../server/dynamo.mjs'
 import {identify,service} from '../server/service.mjs'
 import {ref} from '../model.ts'
@@ -15,6 +16,17 @@ try{
 const db=dynamo(TableName,config)
 const app=service(db)
 const [r,h,i,m,a,d]=['riya','rahul','imran','meera','arjun','neha'].map(name=>identify('test-'+name,name))
+const members=directory(db)
+await members.apply('tester',{role:'asha',name:'Test User'},'user@example.org')
+const list=await members.list(d)
+const person=list.people[0].id
+await members.decide(d,{id:person,action:'approve',revision:list.revision})
+const approved=await members.resolve('tester')
+assert.equal(approved.role,'asha')
+await members.decide(d,{id:person,action:'revoke',revision:list.revision+1})
+await assert.rejects(app.send(approved,{id:randomUUID(),action:'recount',v:0,n:29}),e=>e.status===409)
+assert.equal((await app.read(m)).state.demand.asha,30)
+console.log('PASS revoked role cannot commit a stale write through DynamoDB.')
 let v=0
 const cmd=(action,n=0,key='')=>({id:randomUUID(),v,action,n,key})
 async function send(user,action,n=0,key=''){

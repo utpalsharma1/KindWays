@@ -74,12 +74,23 @@ export type State = {
   offerRev: number
   attempt: number
   help: boolean
+  // Preserve accepted quantities separately from the route being offered.
+  protectedStops?: Stop[]
+  previousRoute?: Stop[]
+  reviewAfterReceipt?: boolean
+  declinedExtra?: boolean
+  lastSite?: Site
+  ready?: Partial<Record<Site, number>>
 }
 export type Action =
   | 'claim'
   | 'lose'
   | 'pickup'
   | 'recount'
+  | 'recountSeva'
+  | 'cancelPickup'
+  | 'readyAsha'
+  | 'readySeva'
   | 'propose'
   | 'reserve'
   | 'cancelOther'
@@ -117,18 +128,57 @@ export function fresh(): State {
     help: false,
   }
 }
+export const pickupStop = (s: State): Stop => {
+  if (s.stage === 'claimed' || s.stage === 'lost')
+    return s.route[0] ?? { at: 'asha', n: 0 }
+  const at: Site = s.demand.asha > 0 ? 'asha' : 'seva'
+  return {
+    at,
+    n: Math.min(30, Math.max(0, s.demand[at] - (at === 'seva' ? s.other : 0))),
+  }
+}
+export const reserved = (s: State) =>
+  ['claimed', 'lost'].includes(s.stage) ? pickupStop(s).n : 0
+export function canRecount(s: State, site: Site) {
+  return (
+    s.stage !== 'lost' &&
+    s.stage !== 'finished' &&
+    !(s.stage === 'receipt' && s.route[0].at === site) &&
+    !s.cases.some((c) => c.site === site && openCase(c))
+  )
+}
+const capacityAt = (s: State, at: Site) =>
+  Math.max(0, s.demand[at] - (at === 'seva' ? s.other : 0) - pending(s, at))
+function trimmed(s: State, route: Stop[]): Stop[] {
+  return route
+    .map(({ at, n }) => ({
+      at,
+      n: at === 'centre' ? n : Math.min(n, capacityAt(s, at)),
+    }))
+    .filter((x) => x.n > 0)
+}
 export function makePlan(s: State, split = true): Stop[] {
-  const a = Math.min(s.held, s.demand.asha)
-  const b = split
-    ? Math.min(s.held - a, Math.max(0, s.demand.seva - s.other))
-    : 0
+  // An offer is provisional. A decline keeps valid prior commitments, with all surplus returned.
+  const base =
+    s.protectedStops ??
+    (s.stage === 'offer' ? [{ at: 'asha' as const, n: s.held }] : s.route)
+  const keep = trimmed(s, base)
+  const heldAt = (site: Site) => keep.find((x) => x.at === site)?.n || 0
+  let a = heldAt('asha'),
+    b = heldAt('seva')
+  if (split) {
+    const eligible = (site: Site) =>
+      (s.attempt === 0 && !s.declinedExtra) || base.some((x) => x.at === site)
+    if (eligible('asha')) a = Math.min(s.held - b, capacityAt(s, 'asha'))
+    if (eligible('seva')) b = Math.min(s.held - a, capacityAt(s, 'seva'))
+  }
   return (
     [
       { at: 'seva', n: b },
       { at: 'asha', n: a },
       { at: 'centre', n: s.held - a - b },
     ] as Stop[]
-  ).filter((e) => e.n > 0)
+  ).filter((x) => x.n > 0)
 }
 export const pending = (s: State, at: Site) =>
   s.cases
@@ -146,7 +196,7 @@ export const ref = (s: State) => 'H–' + (1040 + s.attempt)
 export const stale = (s: State) => s.stage === 'offer' && s.rev !== s.offerRev
 export const picked = (s: State) => s.released > 0
 export const available = (s: State) =>
-  (s.stage === 'open' ? 30 : picked(s) ? 30 - s.released : 0) + s.returned
+  30 - s.released - reserved(s) + s.returned
 export function act(state: State, a: Action, num = 0, key = ''): State {
   const s = structuredClone(state)
   const t = s.route[0]
@@ -163,48 +213,115 @@ export function act(state: State, a: Action, num = 0, key = ''): State {
     s.route.shift()
     s.stage = s.route.length ? 'driving' : 'finished'
   }
-  const changed = () => {
-    s.route = makePlan(s, false).filter((x) => x.at !== 'centre')
+  const review = () => {
+    const base =
+      s.protectedStops ??
+      (state.stage === 'offer' ? makePlan(state, false) : s.route)
+    if (!s.previousRoute) s.previousRoute = structuredClone(base)
+    s.protectedStops = trimmed(s, base)
+    s.route = s.protectedStops.filter((x) => x.at !== 'centre')
     s.stage = 'changed'
     s.rev++
   }
-  if (a === 'help' && !s.help) {
+  const releaseReservation = () => {
+    s.stage = 'open'
+    s.route = []
+    s.help = false
+  }
+  if (a === 'readyAsha' || a === 'readySeva') {
+    const site = a === 'readyAsha' ? 'asha' : 'seva'
+    const amount = s.route.find((x) => x.at === site)?.n
+    if (!amount || s.ready?.[site] || !['claimed', 'driving'].includes(s.stage))
+      return state
+    s.ready = { ...s.ready, [site]: amount }
+    log(
+      person[site],
+      names[site] + ' is ready for ' + amount + '. Receipt still required.',
+    )
+  } else if (
+    a === 'help' &&
+    !s.help &&
+    !['open', 'finished', 'lost'].includes(s.stage)
+  ) {
     s.help = true
     log('Riya', 'Requested a call from dispatch.')
   } else if ((a === 'claim' || a === 'lose') && s.stage === 'open') {
+    const stop = pickupStop(s)
+    if (!stop.n) return state
     s.stage = a === 'claim' ? 'claimed' : 'lost'
-    s.route = [{ at: 'asha', n: 30 }]
+    s.route = [stop]
     log(
-      s.stage === 'claimed' ? 'Riya' : 'Rahul',
-      'Reserved KW-104 for Asha. 30 blankets set aside.',
+      a === 'claim' ? 'Riya' : 'Rahul',
+      'Reserved KW-104 for ' +
+        names[stop.at] +
+        '. ' +
+        stop.n +
+        ' blankets set aside.',
+    )
+  } else if (a === 'cancelPickup' && s.stage === 'claimed') {
+    releaseReservation()
+    log(
+      'Riya',
+      'Cancelled pickup before release. All 30 blankets remain at Udaan.',
     )
   } else if (
     a === 'pickup' &&
     s.stage === 'claimed' &&
     Number.isInteger(num) &&
     num >= 1 &&
-    num <= 30
+    num <= t.n
   ) {
     s.released = s.held = num
-    s.route = [{ at: 'asha', n: num }]
+    s.route = [{ at: t.at, n: num }]
     s.stage = 'driving'
     log(
       'Imran',
       num + ' blankets released to Riya. ' + (30 - num) + ' left at Udaan.',
     )
-  } else if (
-    a === 'recount' &&
-    s.stage === 'driving' &&
-    s.attempt === 0 &&
-    s.route.length === 1 &&
-    t.at === 'asha' &&
-    Number.isInteger(num) &&
-    num >= 0 &&
-    num <= 99
-  ) {
-    s.demand.asha = num
-    if (num < s.held) changed()
-    log('Meera', 'Asha counted again. ' + num + ' blankets still needed.')
+  } else if (a === 'recount' || a === 'recountSeva') {
+    const site = a === 'recount' ? 'asha' : 'seva'
+    if (
+      !canRecount(s, site) ||
+      !Number.isInteger(num) ||
+      num < 0 ||
+      num > 99 ||
+      num === s.demand[site] ||
+      (site === 'seva' && num < s.other)
+    )
+      return state
+    s.demand[site] = num
+    let note = ''
+    if (s.stage === 'claimed' && site === t.at) {
+      t.n = Math.min(t.n, num)
+      if (!t.n) {
+        releaseReservation()
+        note = ' Pickup cancelled before release.'
+      } else note = ' Reserved for pickup: ' + t.n + '.'
+    } else if (s.stage === 'offer' || s.stage === 'changed') {
+      review()
+      note = ' Dispatch must review the latest count.'
+    } else if (s.stage === 'driving' || s.stage === 'receipt') {
+      const assigned = s.route.find((x) => x.at === site)
+      const exceeds = assigned && assigned.n > capacityAt(s, site)
+      const spare =
+        s.route.some((x) => x.at === 'centre') &&
+        assigned &&
+        assigned.n < capacityAt(s, site)
+      if (exceeds || spare) {
+        if (s.stage === 'receipt') {
+          // Keep the open handover unchanged. Replan the rest after the receipt.
+          if (!s.reviewAfterReceipt)
+            s.previousRoute = structuredClone(s.route.slice(1))
+          s.route = trimmed(s, s.route)
+          s.reviewAfterReceipt = true
+        } else review()
+        note = ' Dispatch must review the remaining route.'
+      }
+    }
+    log(
+      person[site],
+      names[site] + ' counted again. ' + num + ' blankets still needed.' + note,
+    )
   } else if (a === 'propose' && (s.stage === 'changed' || stale(s))) {
     s.route = makePlan(s)
     s.offerRev = s.rev
@@ -234,6 +351,9 @@ export function act(state: State, a: Action, num = 0, key = ''): State {
     !stale(s)
   ) {
     if (a === 'decline') s.route = makePlan(s, false)
+    if (a === 'decline') s.declinedExtra = true
+    delete s.previousRoute
+    delete s.protectedStops
     s.stage = 'driving'
     log(
       'Riya',
@@ -289,7 +409,12 @@ export function act(state: State, a: Action, num = 0, key = ''): State {
         '.' +
         (num < t.n ? ' ' + (t.n - num) + ' need investigation.' : ''),
     )
+    s.lastSite = place
     advance()
+    if (s.reviewAfterReceipt && s.held > 0) {
+      delete s.reviewAfterReceipt
+      review()
+    }
   } else if (
     a === 'return' &&
     s.stage === 'driving' &&
@@ -361,6 +486,15 @@ export function act(state: State, a: Action, num = 0, key = ''): State {
       )
     } else return state
   } else return state
+  if (s.ready)
+    for (const site of ['asha', 'seva'] as Site[]) {
+      if (
+        s.ready[site] !== s.route.find((x) => x.at === site)?.n ||
+        s.stage === 'changed' ||
+        s.stage === 'offer'
+      )
+        delete s.ready[site]
+    }
   return s
 }
 export const scenes = [

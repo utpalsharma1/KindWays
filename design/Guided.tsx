@@ -41,11 +41,22 @@ function Logo() {
     </div>
   )
 }
-export function Welcome({ login }: { login: () => void }) {
+export function Welcome({
+  login,
+  join,
+}: {
+  login: () => void
+  join?: () => void
+}) {
   return (
     <main className="kwGuide kwHome">
       <div className="kwHead">
         <Logo />
+        {join && (
+          <button className="kwCreate" onClick={join}>
+            Create account
+          </button>
+        )}
         <button className="secondary" onClick={login}>
           Sign in <ArrowRight size={17} />
         </button>

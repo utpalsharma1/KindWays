@@ -27,7 +27,7 @@ export function dynamo(TableName, config = {}) {
       )
       return r.Responses.map((x) => x.Item)
     },
-    async commit(items, v, n) {
+    async commit(items, v, n, guards = []) {
       const TransactItems = items.map((Item, i) => ({
         Put: {
           TableName,
@@ -41,6 +41,20 @@ export function dynamo(TableName, config = {}) {
             : { ConditionExpression: 'attribute_not_exists(pk)' }),
         },
       }))
+      for (const guard of guards)
+        TransactItems.push({
+          ConditionCheck: {
+            TableName,
+            Key: { pk: guard.pk },
+            ...(guard.v
+              ? {
+                  ConditionExpression: '#v = :v',
+                  ExpressionAttributeNames: { '#v': 'v' },
+                  ExpressionAttributeValues: { ':v': guard.v },
+                }
+              : { ConditionExpression: 'attribute_not_exists(pk)' }),
+          },
+        })
       await db.send(new TransactWriteCommand({ TransactItems }))
     },
   }

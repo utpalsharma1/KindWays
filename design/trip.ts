@@ -136,12 +136,13 @@ export function useTrip(
   const key = route.map((r) => r.at).join(',')
   const before = !s.released
   const from: Place =
-    s.attempt === 0
+    s.lastSite ??
+    (s.attempt === 0
       ? 'centre'
       : s.route[0]?.at === 'centre' &&
           (s.received.asha || s.cases.some((c) => c.site === 'asha'))
         ? 'asha'
-        : 'seva'
+        : 'seva')
   return useMemo(() => {
     if (!enabled) return
     const origin = point || sites[from].point

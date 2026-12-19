@@ -44,6 +44,7 @@ import {
   Plus,
   Minus,
   ShieldCheck,
+  Users,
   UserRoundCheck,
   ListChecks,
   Heart,
@@ -68,6 +69,9 @@ import {
   unresolved,
   pending,
   available,
+  pickupStop,
+  reserved,
+  canRecount,
   makePlan,
   type Role,
   type State,
@@ -270,6 +274,7 @@ function NumForm({
   max,
   min = 0,
   initial,
+  mustChange = false,
   onSend,
   submit,
   helper,
@@ -277,6 +282,7 @@ function NumForm({
   text: string
   max: number
   min?: number
+  mustChange?: boolean
   initial: number | undefined
   onSend: (v: number) => void
   submit: string
@@ -286,13 +292,14 @@ function NumForm({
   const exactCount = min === max
   const n = Number(quantity),
     valid = quantity !== '' && Number.isInteger(n) && n >= min && n <= max
+  const canSubmit = valid && (!mustChange || n !== initial)
   const change = (delta: number) =>
     Q(String(Math.min(max, Math.max(min, (valid ? n : 0) + delta))))
   return (
     <form
       onSubmit={(e: FormEvent) => {
         e.preventDefault()
-        if (valid) onSend(n)
+        if (canSubmit) onSend(n)
       }}
     >
       <label htmlFor="count">{text}</label>
@@ -336,7 +343,7 @@ function NumForm({
               : 'Counts differ. Keep the blankets separate and contact dispatch.'
             : 'Enter a whole number from ' + min + ' to ' + max + '.'}
       </p>
-      <button type="submit" className="primary" disabled={!valid}>
+      <button type="submit" className="primary" disabled={!canSubmit}>
         {submit}
         {valid ? ' · ' + n : ''} <Check size={18} />
       </button>
@@ -354,6 +361,7 @@ type Modal =
   | 'receive'
   | 'phone'
   | 'pickup'
+  | 'cancelPickup'
   | 'count'
   | 'return'
   | 'close'
@@ -442,8 +450,12 @@ function App({ live }: { live?: Session }) {
   const site: Site = role === 'seva' ? 'seva' : 'asha',
     t = s.route[0],
     q = unresolved(s)
+  const pickup = pickupStop(s),
+    noPickup = stage === 'open' && !pickup.n
   const plan = makePlan(s),
-    prev: Stop[] = [{ at: 'asha', n: s.held }],
+    prev: Stop[] = s.previousRoute?.length
+      ? s.previousRoute
+      : [{ at: 'asha', n: s.held }],
     inc = incoming(s, site)
   const open = s.cases
     .filter(openCase)
@@ -466,13 +478,10 @@ function App({ live }: { live?: Session }) {
       ? prev
       : s.route
   const mapRoute =
-    stage === 'open'
-      ? [{ at: 'asha' as const, n: 30 }]
-      : changed
-        ? makePlan(s, false)
-        : shownRoute
+    stage === 'open' ? [pickup] : changed ? makePlan(s, false) : shownRoute
   const fieldOn =
     fieldMode &&
+    !noPickup &&
     role === 'volunteer' &&
     !finished &&
     !waiting &&
@@ -564,24 +573,21 @@ function App({ live }: { live?: Session }) {
                 : 'Review the route',
             original ? (
               <>
-                The original plan was <b>{s.held} blankets</b> to Asha. It now
-                needs only {s.demand.asha}.
+                This was the previous route. Review the new counts before
+                unloading.
               </>
             ) : (
               <>
-                Asha now needs{' '}
-                <b>
-                  {s.demand.asha} of your {s.held}
-                </b>{' '}
-                blankets.{' '}
-                {b > 0 ? (
-                  <>
-                    Seva can take {ret ? '' : 'the other '}
-                    <b>{b}</b> along the way.
-                  </>
-                ) : (
-                  'Bring the excess back to Udaan.'
-                )}
+                {s.route
+                  .filter((x) => x.at !== 'centre')
+                  .map((x) => (
+                    <span key={x.at}>
+                      Take <b>{x.n}</b> to {names[x.at]}.{' '}
+                    </span>
+                  ))}
+                {ret
+                  ? 'Return ' + ret + ' to Udaan.'
+                  : 'Confirm the revised stops when parked.'}
               </>
             ),
             true,
@@ -603,7 +609,7 @@ function App({ live }: { live?: Session }) {
             <Stops route={shownRoute} s={s} onStop={showStop} />
             {original ? (
               <Note warn>
-                This plan has changed. Do not hand over all {s.held} at Asha.
+                This plan has changed. Check the proposed quantities first.
               </Note>
             ) : ret ? (
               <Note warn>
@@ -646,6 +652,14 @@ function App({ live }: { live?: Session }) {
           </div>
         </>
       )
+    } else if (noPickup) {
+      content = hero(
+        'Udaan Centre',
+        'No pickup needed',
+        'Both shelters are covered. Keep the blankets at Udaan until a shelter updates its count.',
+        true,
+      )
+      buttons = nextRole('asha', 'Update need as Asha')
     } else if (stage === 'open' || stage === 'claimed' || stage === 'lost') {
       const open = stage === 'open',
         lost = stage === 'lost'
@@ -653,14 +667,16 @@ function App({ live }: { live?: Session }) {
         <>
           {hero(
             'Bundle KW-104',
-            open ? '30 blankets' : lost ? 'Pickup taken' : 'Pickup reserved',
             open
-              ? fieldMode
-                ? 'Collect from Udaan and deliver to Asha.'
-                : 'Collect from Udaan and reach Asha by 7:30 pm.'
+              ? pickup.n + ' blankets'
+              : lost
+                ? 'Pickup taken'
+                : 'Pickup reserved',
+            open
+              ? 'Collect from Udaan and deliver to ' + names[pickup.at] + '.'
               : lost
                 ? (live?.driver || 'Rahul') + ' claimed this bundle first.'
-                : 'Show KW-104 to Imran and count the blankets together.',
+                : 'Show KW-104 at Udaan and count the blankets together.',
             true,
           )}
           <div className="triplist">
@@ -680,16 +696,25 @@ function App({ live }: { live?: Session }) {
                 </p>
               </div>
             </div>
-            <Stops
-              route={open ? prev.map((x) => ({ ...x, n: 30 })) : s.route}
-              s={s}
-            />
+            <Stops route={open ? [pickup] : s.route} s={s} />
           </div>
           {!lost && (
             <Note plain>
-              {open
-                ? 'One bundle · Capacity for 30 required.'
-                : 'Wait for the centre to confirm release before leaving.'}
+              {open ? (
+                'One bundle · Capacity for ' + pickup.n + ' required.'
+              ) : (
+                <>
+                  Wait for <b>Udaan Centre</b> to release the blankets. Imran or
+                  an approved centre operator selects <b>Confirm pickup</b> and
+                  enters the count.{' '}
+                  {pickup.at !== 'centre' && s.ready?.[pickup.at] === pickup.n
+                    ? names[pickup.at] +
+                      ' is ready to receive ' +
+                      pickup.n +
+                      '.'
+                    : 'The shelter confirms receipt later.'}
+                </>
+              )}
             </Note>
           )}
         </>
@@ -720,7 +745,15 @@ function App({ live }: { live?: Session }) {
           )
         )
       ) : (
-        nextRole('centre', 'Confirm as the centre')
+        <>
+          {nextRole('centre', 'Confirm as the centre')}
+          {button(
+            'Cancel pickup',
+            () => popup('cancelPickup'),
+            'secondary',
+            Undo2,
+          )}
+        </>
       )
     } else if (bad || changed) {
       content = (
@@ -737,11 +770,11 @@ function App({ live }: { live?: Session }) {
           <Note warn>
             {bad
               ? 'Seva’s incoming count changed. The previous offer can’t be accepted.'
-              : 'Asha now needs ' +
+              : 'Asha needs ' +
                 s.demand.asha +
-                '. Dispatch is checking where the remaining ' +
-                (s.held - s.demand.asha) +
-                ' can go.'}
+                ' and Seva needs ' +
+                s.demand.seva +
+                '. Wait for the coordinator to send a revised route.'}
           </Note>
         </>
       )
@@ -754,7 +787,7 @@ function App({ live }: { live?: Session }) {
             q ? 'Count under review' : 'Deliveries complete',
             q
               ? open.some((c) => c.status === 'located')
-                ? 'Return the recovered blankets to Imran at Udaan for a count.'
+                ? 'Return the recovered blankets to Udaan for a count.'
                 : 'Keep your phone nearby. Dispatch will follow up on the difference.'
               : s.released < 30
                 ? 'Your trip is complete. ' +
@@ -801,6 +834,11 @@ function App({ live }: { live?: Session }) {
             </div>
             <Stops route={s.route} s={s} onStop={showStop} />
           </div>
+          {!waiting && t.at !== 'centre' && s.ready?.[t.at] === t.n && (
+            <Note>
+              {names[t.at]} is ready for {t.n}. Confirm the handover on arrival.
+            </Note>
+          )}
           {q > 0 && <Note warn>{q} from the previous stop under review.</Note>}
           {waiting ? (
             <Note plain>Stay at this stop until the count is confirmed.</Note>
@@ -835,6 +873,14 @@ function App({ live }: { live?: Session }) {
     return (
       <>
         {content}
+        {stage === 'claimed' &&
+          t?.at !== 'centre' &&
+          t &&
+          s.ready?.[t.at] === t.n && (
+            <Note>
+              {names[t.at]} is ready for {t.n}. Stock release is still required.
+            </Note>
+          )}
         {foot(buttons)}
       </>
     )
@@ -863,7 +909,7 @@ function App({ live }: { live?: Session }) {
   function ledger() {
     const parts = [
       ['Available', available(s), '#21825a'],
-      ['Reserved', ['claimed', 'lost'].includes(stage) ? 30 : 0, '#c06b23'],
+      ['Reserved', reserved(s), '#c06b23'],
       [waiting ? 'Awaiting count' : `With ${driver}`, s.held, '#6243c8'],
       ['Received', s.received.seva + s.received.asha, '#347298'],
       ['In review', q, '#be3d24'],
@@ -930,17 +976,15 @@ function App({ live }: { live?: Session }) {
   }
   function shelter() {
     const owes = waiting && site === t.at
-    const canEdit =
-      site === 'asha' &&
-      driving &&
-      s.attempt === 0 &&
-      t.at === 'asha' &&
-      s.route.length === 1
+    const canEdit = canRecount(s, site)
+    const amount = s.route.find((x) => x.at === site)?.n || 0
+    const canReady = amount > 0 && (driving || stage === 'claimed')
+    const ready = s.ready?.[site] === amount
     const gapCount = gap(s, site)
     return (
       <>
         {hero(
-          'Shelter · ' + person[site],
+          'Shelter · ' + (live?.me.name ?? person[site]),
           names[site],
           owes
             ? 'Count the blankets before confirming.'
@@ -954,7 +998,15 @@ function App({ live }: { live?: Session }) {
             <Stat value={s.demand[site]} text="Needed now" />
             <Stat
               value={inc}
-              text={waiting && owes ? 'To confirm' : 'Coming'}
+              text={
+                owes
+                  ? 'To confirm'
+                  : stage === 'claimed'
+                    ? 'Reserved'
+                    : reroute
+                      ? 'On hold'
+                      : 'Coming'
+              }
             />
             <Stat value={gapCount} text="To arrange" />
           </div>
@@ -976,10 +1028,29 @@ function App({ live }: { live?: Session }) {
             <br />
             Confirm only what you received.
           </Note>
-        ) : offer && site === 'seva' && !bad ? (
+        ) : reroute ? (
+          <Note warn>
+            Dispatch is reviewing the latest counts. No new stop is confirmed
+            yet.
+          </Note>
+        ) : offer ? (
           <Note plain>
-            {driver} hasn’t accepted this stop yet. These blankets aren’t
-            counted as coming.
+            {driver} is reviewing the route. Only previously agreed quantities
+            count as incoming.
+          </Note>
+        ) : canReady ? (
+          <Note plain>
+            {stage === 'claimed' ? (
+              <>
+                Udaan Centre must release <b>{amount}</b> to {driver} first.
+              </>
+            ) : (
+              <>
+                {driver} is bringing <b>{amount}</b> here.
+              </>
+            )}{' '}
+            {ready ? 'You marked the shelter ready. ' : ''}Count &amp; confirm
+            appears after {driver} reports the handover.
           </Note>
         ) : gapCount > 0 ? (
           <Note warn>
@@ -996,13 +1067,24 @@ function App({ live }: { live?: Session }) {
           </Note>
         )}
         {foot(
-          owes
-            ? receiptBtn
-            : canEdit
-              ? button('Update need', () => popup('count'))
-              : reroute || open.length
+          owes ? (
+            receiptBtn
+          ) : (
+            <>
+              {canEdit && button('Update need', () => popup('count'))}
+              {canReady &&
+                !ready &&
+                button(
+                  'Ready to receive ' + amount,
+                  () => run(site === 'asha' ? 'readyAsha' : 'readySeva'),
+                  'secondary',
+                  Check,
+                )}
+              {reroute || open.length
                 ? nextRole('dispatch')
-                : nextRole('volunteer'),
+                : nextRole('volunteer')}
+            </>
+          ),
         )}
       </>
     )
@@ -1015,7 +1097,7 @@ function App({ live }: { live?: Session }) {
     return (
       <>
         {hero(
-          'Collection centre · Imran',
+          'Collection centre · ' + (live?.me.name ?? 'Imran'),
           'Udaan Centre',
           isReturn
             ? `Count the blankets ${driver} has brought back.`
@@ -1027,14 +1109,17 @@ function App({ live }: { live?: Session }) {
           <h2>Blankets</h2>
           <div className="stats">
             <Stat value={30 - s.released + s.returned} text="On shelf" />
-            <Stat value={ready || stage === 'lost' ? 30 : 0} text="Reserved" />
+            <Stat value={reserved(s)} text="Reserved" />
             <Stat value={available(s)} text="Available" />
           </div>
         </div>
         <div className="pick">
           <Layers />
           <div>
-            <strong>KW-104 · {isReturn ? t.n : 30} blankets</strong>
+            <strong>
+              KW-104 · {isReturn ? t.n : ready ? reserved(s) : s.released || 30}{' '}
+              blankets
+            </strong>
             <p>
               {isReturn
                 ? `Return from ${driver}`
@@ -1043,7 +1128,9 @@ function App({ live }: { live?: Session }) {
                   : stage === 'lost'
                     ? 'Reserved for Rahul'
                     : stage === 'open'
-                      ? 'Ready for a volunteer'
+                      ? noPickup
+                        ? 'No open need'
+                        : pickup.n + ' ready for ' + names[pickup.at]
                       : s.released +
                         ` released to ${driver} · ` +
                         s.returned +
@@ -1113,7 +1200,8 @@ function App({ live }: { live?: Session }) {
         </div>
         {s.help && (
           <Note warn>
-            {driver} requested a call. Contact her before changing the plan.
+            {driver} requested a call. Contact the driver before changing the
+            plan.
           </Note>
         )}
         {open.length > 1 && (
@@ -1181,7 +1269,7 @@ function App({ live }: { live?: Session }) {
           <details className="evidence">
             <summary>Handover details</summary>
             <p>
-              {c.ref} · {person[c.site]} counted {s.received[c.site]}. Last
+              {c.ref} · {names[c.site]} counted {s.received[c.site]}. Last
               confirmed holder of the missing blankets was {driver}.
             </p>
             <p>
@@ -1241,7 +1329,7 @@ function App({ live }: { live?: Session }) {
           s.help
             ? `${driver} has requested a call. Contact her before changing the plan.`
             : reroute
-              ? 'Keep Asha’s remaining request covered. Reassign only the surplus.'
+              ? 'Protect accepted quantities and check the latest counts before sending.'
               : q
                 ? 'Allow a replacement only after the shelter confirms a fresh count.'
                 : 'KW-104 · Check the latest counts before acting.',
@@ -1278,8 +1366,8 @@ function App({ live }: { live?: Session }) {
         )}
         {waiting && (
           <Note plain>
-            {ref(s)} · Call {person[t.at]} at {names[t.at]} and verify the
-            count. The same receipt is used in both views.
+            {ref(s)} · Call the caretaker at {names[t.at]} and verify the count.
+            The same receipt is used in both views.
           </Note>
         )}
         {!reroute &&
@@ -1395,7 +1483,7 @@ function App({ live }: { live?: Session }) {
                       ? 'Return'
                       : 'Delivery'}
             </span>
-            <h2>{isPickup ? 30 : leg?.n} blankets</h2>
+            <h2>{isPickup ? pickup.n : leg?.n} blankets</h2>
             <p>
               {fieldMode
                 ? sites[spot].road + ' · Practice site'
@@ -1403,9 +1491,7 @@ function App({ live }: { live?: Session }) {
             </p>
           </div>
           {original ? (
-            <Note warn>
-              Asha now needs {s.demand.asha}. Wait for an approved route.
-            </Note>
+            <Note warn>This route has changed. Wait for an approved plan.</Note>
           ) : fieldMode ? (
             <>
               {estimate?.leg && (
@@ -1437,7 +1523,9 @@ function App({ live }: { live?: Session }) {
               <Note>Arrive {end - minutes} minutes before closing.</Note>
             </>
           ) : (
-            <Note plain>Count together with Imran before you leave.</Note>
+            <Note plain>
+              Count together with the centre operator before you leave.
+            </Note>
           )}
           {button(
             'Back to route',
@@ -1517,7 +1605,7 @@ function App({ live }: { live?: Session }) {
             {found
               ? `${driver} confirmed finding all ` + hand.qty + ' blankets.'
               : check
-                ? person[hand.site] +
+                ? names[hand.site] +
                   ' verified the extra ' +
                   hand.qty +
                   ' from this handover.'
@@ -1649,7 +1737,10 @@ function App({ live }: { live?: Session }) {
               messages.
             </p>
           </div>
-          {role === 'volunteer' && !s.help && !offline ? (
+          {role === 'volunteer' &&
+          !s.help &&
+          !offline &&
+          !['open', 'lost', 'finished'].includes(stage) ? (
             button(
               live ? 'Flag for the coordinator' : 'Request a call in demo',
               () => run('help'),
@@ -1665,12 +1756,29 @@ function App({ live }: { live?: Session }) {
           )}
         </>,
       )
+    if (modal === 'cancelPickup' && stage === 'claimed')
+      return shell(
+        'Cancel before pickup?',
+        <>
+          <p>
+            Cancel only if you have not taken any blankets. This releases the
+            reservation for another volunteer.
+          </p>
+          {button(
+            'Release reservation',
+            () => run('cancelPickup'),
+            'primary',
+            Undo2,
+          )}
+        </>,
+      )
     if (modal === 'claim')
       return shell(
         'Reserve KW-104?',
         <>
           <p>
-            You’ll collect all 30 blankets from Udaan and take them to Asha
+            You’ll collect {pickup.n} blankets from Udaan and take them to{' '}
+            {names[pickup.at]}
             {fieldMode ? '' : ' before 7:30 pm'}.
           </p>
           {button('Confirm pickup claim', () => run('claim'), 'primary', Check)}
@@ -1729,7 +1837,7 @@ function App({ live }: { live?: Session }) {
         'Report handover?',
         <>
           <p>
-            Only continue if you handed <b>{t.n} blankets</b> to {person[t.at]}{' '}
+            Only continue if you handed <b>{t.n} blankets</b> to the caretaker{' '}
             at {names[t.at]}. They’ll confirm the count separately.
           </p>
           {button(
@@ -1745,23 +1853,30 @@ function App({ live }: { live?: Session }) {
       )
     if (modal === 'count')
       return shell(
-        'Update Asha’s need',
+        'Update ' + names[site] + ' need',
         <NumForm
-          initial={s.demand.asha}
+          mustChange
+          initial={s.demand[site]}
+          min={site === 'seva' ? s.other : 0}
           max={99}
           text="How many blankets are still missing?"
           submit="Save count"
-          helper={(v) =>
-            v < s.held
-              ? s.held -
-                v +
-                ` extra with ${driver}. Dispatch will review the route.`
-              : s.held +
-                ' already coming. ' +
-                (v - s.held) +
-                ' more to arrange.'
-          }
-          onSend={(n) => run('recount', n)}
+          helper={(v) => {
+            if (v === s.demand[site])
+              return 'Enter the new shortage before incoming deliveries.'
+            const next = act(s, site === 'asha' ? 'recount' : 'recountSeva', v)
+            if (next.stage === 'open' && stage === 'claimed')
+              return 'The pickup will be cancelled. Stock stays at Udaan.'
+            if (next.stage === 'changed' || next.reviewAfterReceipt)
+              return 'Dispatch will review the remaining route before another handover.'
+            return (
+              incoming(next, site) +
+              ' already allocated. ' +
+              gap(next, site) +
+              ' still to arrange.'
+            )
+          }}
+          onSend={(n) => run(site === 'asha' ? 'recount' : 'recountSeva', n)}
         />,
       )
     if (modal === 'pickup')
@@ -1769,12 +1884,13 @@ function App({ live }: { live?: Session }) {
         'Release KW-104',
         <>
           <p>
-            Check the bundle label and volunteer. {driver} is assigned 30
+            Check the bundle label and volunteer. {driver} is assigned{' '}
+            {pickup.n}
             blankets.
           </p>
           <NumForm
             min={1}
-            max={30}
+            max={pickup.n}
             initial={undefined}
             text={`How many did ${driver} collect?`}
             submit="Confirm release"
@@ -1811,7 +1927,9 @@ function App({ live }: { live?: Session }) {
           <p>
             {names[t.at]} · {driver} reported {t.n}.{' '}
             {modal === 'phone'
-              ? 'Only submit after speaking with ' + person[t.at] + '.'
+              ? 'Only submit after speaking with the caretaker at ' +
+                names[t.at] +
+                '.'
               : 'Count what you received, even if it differs.'}
           </p>
           <NumForm
@@ -1846,9 +1964,9 @@ function App({ live }: { live?: Session }) {
               checked={parked}
               onChange={(e) => P(e.target.checked)}
             />
-            {person[hand.site]} confirmed the handover ended and a fresh count
-            still shows {s.demand[hand.site]} missing, including these{' '}
-            {hand.qty}.
+            The caretaker at {names[hand.site]} confirmed the handover ended and
+            a fresh count still shows {s.demand[hand.site]} missing, including
+            these {hand.qty}.
           </label>
           <button
             className="primary"
@@ -1874,6 +1992,7 @@ function App({ live }: { live?: Session }) {
     return null
   }
   const map =
+    !noPickup &&
     role === 'volunteer' &&
     !finished &&
     !waiting &&
@@ -2018,6 +2137,12 @@ function App({ live }: { live?: Session }) {
           {mapOff && map && offer && !bad && (
             <button className="switchline" onClick={() => O(!original)}>
               View {original ? 'proposed' : 'original'} route
+            </button>
+          )}
+          {live?.members && !history && (
+            <button className="switchline" onClick={live.members}>
+              <Users size={17} />
+              Team access
             </button>
           )}
           {history

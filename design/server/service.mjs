@@ -3,6 +3,8 @@ import {
   act,
   fresh,
   available,
+  reserved,
+  pickupStop,
   incoming,
   unresolved,
   openCase,
@@ -18,10 +20,10 @@ const roles = {
   neha: 'dispatch',
 }
 const allowed = {
-  volunteer: ['claim', 'accept', 'decline', 'report', 'help'],
+  volunteer: ['claim', 'cancelPickup', 'accept', 'decline', 'report', 'help'],
   centre: ['pickup', 'return', 'recover'],
-  asha: ['recount', 'receive'],
-  seva: ['receive'],
+  asha: ['recount', 'readyAsha', 'receive'],
+  seva: ['receive', 'readySeva', 'recountSeva'],
   dispatch: [
     'propose',
     'phone',
@@ -73,7 +75,7 @@ const locked = (s) => s.stage !== 'finished' || unresolved(s) > 0
 function materialize(snapshot) {
   const { v, round, owner, driver, state } = snapshot
   const { demand, other, released, returned, ...trip } = state
-  const held = state.stage === 'claimed' ? 30 : 0
+  const held = reserved(state)
   return {
     trip: { round, owner, driver, ...trip },
     lot: { released, returned, reserved: held, available: available(state) },
@@ -109,7 +111,7 @@ function hydrate(records) {
 function validate(state) {
   const counts = [
     available(state),
-    state.stage === 'claimed' ? 30 : 0,
+    reserved(state),
     state.held,
     state.received.asha,
     state.received.seva,
@@ -121,6 +123,17 @@ function validate(state) {
     422,
     'Count does not balance.',
   )
+  if (['driving', 'offer', 'receipt'].includes(state.stage)) {
+    const assigned = state.route.reduce((sum, x) => sum + x.n, 0)
+    requireThat(
+      state.route.every((x) => Number.isInteger(x.n) && x.n > 0) &&
+        (state.reviewAfterReceipt
+          ? assigned <= state.held
+          : assigned === state.held),
+      422,
+      'Invalid route count.',
+    )
+  }
   for (const site of ['asha', 'seva'])
     requireThat(
       incoming(state, site) <= state.demand[site],
@@ -150,7 +163,7 @@ function view(snapshot, user) {
     v,
     round,
     driver,
-    me: { name: user.name, role: user.role },
+    me: { name: user.name, role: user.role, sessionKey: user.id },
     mine,
     state,
   }
@@ -194,7 +207,7 @@ function transition(last, user, cmd, records) {
   requireThat(
     v === last.v,
     409,
-    a === 'claim'
+    a === 'claim' && last.owner
       ? 'This pickup is already taken.'
       : 'Your view changed. Please review the latest counts.',
   )
@@ -204,16 +217,21 @@ function transition(last, user, cmd, records) {
   }
   if (user.role === 'volunteer') {
     if (a === 'claim') {
-      const capacity = records[user.username === 'riya' ? 4 : 5]?.data || {
+      const capacity = (user.guard
+        ? undefined
+        : records[user.username === 'riya' ? 4 : 5]?.data) || {
         capacity: 30,
         busy: false,
       }
+      const stop = pickupStop(before)
       requireThat(
-        !last.owner &&
+        before.stage === 'open' &&
+          !last.owner &&
           !capacity.busy &&
-          capacity.capacity >= 30 &&
-          available(before) >= 30 &&
-          before.demand.asha - incoming(before, 'asha') >= 30,
+          stop.n > 0 &&
+          capacity.capacity >= stop.n &&
+          available(before) >= stop.n &&
+          before.demand[stop.at] - incoming(before, stop.at) >= stop.n,
         409,
         'Pickup unavailable.',
       )
@@ -233,13 +251,27 @@ function transition(last, user, cmd, records) {
         'This receipt belongs to another shelter.',
       )
   }
+  if (a === 'recount' || a === 'recountSeva') {
+    const site = a === 'recount' ? 'asha' : 'seva'
+    requireThat(
+      before.demand[site] !== n,
+      409,
+      'This is already the latest count.',
+    )
+  }
   const state = act(before, a, n, key)
   requireThat(state !== before)
-  const owner = last.owner || user.id,
-    driver = last.driver || user.name
+  // A shelter editing an open request never becomes its driver.
+  const owner =
+    a === 'claim' ? user.id : state.stage === 'open' ? null : last.owner
+  const driver = a === 'claim' ? user.name : owner ? last.driver : ''
+
   const event = state.events[0]
   event.who = user.name
-  event.what = event.what.replaceAll('Riya', driver)
+  event.what = event.what.replaceAll(
+    'Riya',
+    driver || last.driver || 'the driver',
+  )
   event.at = new Date().toISOString()
   state.events = state.events.slice(0, 60)
   validate(state)
@@ -305,7 +337,12 @@ export function service(db) {
       writes.push({ pk: cmdKey, hash, result }, audit)
       const scoped = (key) => pk('round#' + last.round + '#' + key)
       if (cmd.action === 'claim')
-        writes.push({ pk: scoped('reservation'), actor: user.id, qty: 30 })
+        writes.push({
+          pk: scoped('reservation#' + next.v),
+          actor: user.id,
+          qty: reserved(next.state),
+          site: next.state.route[0].at,
+        })
       if (cmd.action === 'report')
         writes.push({
           pk: scoped('attempt#' + ref(next.state)),
@@ -324,7 +361,12 @@ export function service(db) {
       if (cmd.action === 'again')
         writes.push({ pk: scoped('closed'), data: last })
       try {
-        await db.commit(writes, last.v, keys.length)
+        await db.commit(
+          writes,
+          last.v,
+          keys.length,
+          user.guard ? [user.guard] : [],
+        )
       } catch (err) {
         const retry = await db.get(cmdKey)
         if (retry) return replay(retry)

@@ -96,6 +96,81 @@ Resources:
       JwtConfiguration:
         Audience: [!Ref Client]
         Issuer: !GetAtt Pool.ProviderURL
+  # Public accounts use a separate issuer. No signup can produce a team identity.
+  CommunityPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: kindways-community
+      UserPoolTier: LITE
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      UsernameConfiguration: {CaseSensitive: false}
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: false}
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: Verify your KindWays email
+        EmailMessage: 'Enter {####} to verify your KindWays email. Never share this code.'
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - {Name: verified_email, Priority: 1}
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+  CommunityDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref CommunityPool
+      Domain: !Sub 'join-kindways-${Api}'
+  CommunityClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref CommunityPool
+      ClientName: KindWaysCommunity
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      ReadAttributes: [email, email_verified]
+      WriteAttributes: [email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub '${Api.ApiEndpoint}/']
+      LogoutURLs: [!Sub '${Api.ApiEndpoint}/']
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 60
+      TokenValidityUnits: {AccessToken: minutes}
+  CommunityAuth:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Api
+      Name: kindways-community
+      AuthorizerType: JWT
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Audience: [!Ref CommunityClient]
+        Issuer: !GetAtt CommunityPool.ProviderURL
+  CommunityState:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /community/state'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref CommunityAuth
+      AuthorizationScopes: [email]
+      Target: !Sub 'integrations/${Integration}'
+  CommunityCommands:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /community/commands'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref CommunityAuth
+      AuthorizationScopes: [email]
+      Target: !Sub 'integrations/${Integration}'
   App:
     Type: AWS::Lambda::Function
     DependsOn: Logs
@@ -109,6 +184,9 @@ Resources:
       Environment:
         Variables:
           TABLE: !Ref Table
+          COMMUNITY_HOST: !Sub 'https://${CommunityDomain}.auth.${AWS::Region}.amazoncognito.com'
+          COMMUNITY_ISSUER: !GetAtt CommunityPool.ProviderURL
+          COMMUNITY_CLIENT: !Ref CommunityClient
           CLIENT: !Ref Client
           ISSUER: !GetAtt Pool.ProviderURL
           AUTH_HOST: !Sub 'https://${Domain}.auth.${AWS::Region}.amazoncognito.com'

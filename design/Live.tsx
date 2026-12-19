@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ComponentType } from 'react'
+import { Entry, RequestAccess, Members, type Access } from './Accounts'
 import { Welcome } from './Guided'
 import { Mark } from './Art'
 import { LogIn, RefreshCcw, ShieldCheck } from 'lucide-react'
@@ -9,9 +10,13 @@ const meta = (k: string) =>
     ?.content || ''
 const client = meta('client'),
   auth = meta('host')
+const community = meta('community'),
+  joinHost = meta('community-host')
+const isMember = () =>
+  !!community && sessionStorage.getItem('kw.pool') === 'community'
 export const connected = !!client
 type Snapshot = {
-  me: { name: string; role: Role }
+  me: { name: string; role: Role; sessionKey?: string }
   driver: string
   mine: boolean
   v: number
@@ -23,6 +28,7 @@ export type Session = Snapshot & {
   blocked: boolean
   submit: (action: Action | 'again', n: number, key: string) => void
   logout: () => void
+  members?: () => void
 }
 const redirect = location.origin + '/'
 const b64 = (bytes: Uint8Array) =>
@@ -32,23 +38,26 @@ const b64 = (bytes: Uint8Array) =>
     .replace(/=+$/, '')
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)))
 const params = (args: Record<string, string>) => new URLSearchParams(args)
-async function login() {
+async function login(member = false, create = false) {
   const state = random(),
     verifier = random()
-  sessionStorage.setItem('kw.oauth', JSON.stringify({ state, verifier }))
+  sessionStorage.setItem(
+    'kw.oauth',
+    JSON.stringify({ state, verifier, member }),
+  )
   const code_challenge = b64(
     new Uint8Array(
       await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)),
     ),
   )
   location.assign(
-    auth +
-      '/oauth2/authorize?' +
+    (member ? joinHost : auth) +
+      (member && create ? '/signup?' : '/oauth2/authorize?') +
       params({
         response_type: 'code',
-        client_id: client,
+        client_id: member ? community : client,
         redirect_uri: redirect,
-        scope: 'openid',
+        scope: member ? 'openid email' : 'openid',
         state,
         code_challenge_method: 'S256',
         code_challenge,
@@ -58,7 +67,12 @@ async function login() {
 function logout() {
   sessionStorage.removeItem('kw.access')
   location.replace(
-    auth + '/logout?' + params({ client_id: client, logout_uri: redirect }),
+    (isMember() ? joinHost : auth) +
+      '/logout?' +
+      params({
+        client_id: isMember() ? community : client,
+        logout_uri: redirect,
+      }),
   )
 }
 async function authorize() {
@@ -70,24 +84,32 @@ async function authorize() {
     sessionStorage.removeItem('kw.oauth')
     if (!code || !saved || saved.state !== url.searchParams.get('state'))
       throw Error('Sign-in expired. Try again.')
-    const res = await fetch(auth + '/oauth2/token', {
-      method: 'POST',
-      body: params({
-        grant_type: 'authorization_code',
-        client_id: client,
-        redirect_uri: redirect,
-        code,
-        code_verifier: saved.verifier,
-      }),
-    })
+    const res = await fetch(
+      (saved.member ? joinHost : auth) + '/oauth2/token',
+      {
+        method: 'POST',
+        body: params({
+          grant_type: 'authorization_code',
+          client_id: saved.member ? community : client,
+          redirect_uri: redirect,
+          code,
+          code_verifier: saved.verifier,
+        }),
+      },
+    )
     if (!res.ok) throw Error('Sign-in could not finish. Try again.')
     const tokens = await res.json()
     if (!tokens.access_token) throw Error('Missing access token.')
+    sessionStorage.setItem('kw.pool', saved.member ? 'community' : 'team')
     sessionStorage.setItem('kw.access', tokens.access_token)
   }
   return sessionStorage.getItem('kw.access')
 }
 export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
+  const [access, setAccess] = useState<Access>(),
+    [entry, choose] = useState<'sign' | 'join'>(),
+    [team, manage] = useState(false)
+  const startLogin = () => (community ? choose('sign') : void login())
   const [snap, setSnap] = useState<Snapshot>(),
     [status, setStatus] = useState('Opening your workspace…'),
     [signed, setSigned] = useState(false),
@@ -98,7 +120,7 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
     token = useRef(''),
     latest = useRef(-1)
   const api = async (path: string, body?: string) => {
-    const result = await fetch(path, {
+    const result = await fetch((isMember() ? '/community' : '') + path, {
       method: body ? 'POST' : 'GET',
       body,
       headers: {
@@ -111,6 +133,8 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
     if (result.status === 401 || (result.status === 403 && path === '/state')) {
       token.current = ''
       sessionStorage.removeItem('kw.access')
+      setAccess(undefined)
+      manage(false)
       setSnap(undefined)
       setStatus('Sign in with an assigned KindWays account.')
       setSigned(false)
@@ -126,7 +150,16 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
     try {
       const { ok, value } = await api('/state')
       if (!ok) throw Error()
-      const pending = 'kw.pending.' + value.me.name
+      if (value.access) {
+        setAccess(value.access)
+        setSnap(undefined)
+        latest.current = -1
+        setFailure('')
+        return
+      }
+      setAccess(undefined)
+      const pending =
+        'kw.pending.' + (isMember() ? value.me.sessionKey : value.me.name)
       const saved = sessionStorage.getItem(pending)
       if (saved) {
         const sent = await api('/commands', saved)
@@ -149,7 +182,8 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
   }
   async function submit(action: Action | 'again', n: number, key: string) {
     if (!snap || busy || !token.current) return
-    const pending = 'kw.pending.' + snap.me.name
+    const pending =
+      'kw.pending.' + (isMember() ? snap.me.sessionKey : snap.me.name)
     if (sessionStorage.getItem(pending)) return
     setBusy(true)
     try {
@@ -193,7 +227,33 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
       return () => clearTimeout(timer)
     }
   }, [info])
-  if (!snap && !signed && !status) return <Welcome login={login} />
+  if (entry && !signed)
+    return (
+      <Entry
+        join={entry === 'join'}
+        login={login}
+        back={() => choose(undefined)}
+      />
+    )
+  if (!snap && !signed && !status)
+    return (
+      <Welcome
+        login={startLogin}
+        join={community ? () => choose('join') : undefined}
+      />
+    )
+  if (access && signed)
+    return (
+      <RequestAccess
+        access={access}
+        api={api}
+        logout={logout}
+        refresh={refresh}
+        failure={failure}
+      />
+    )
+  if (team && snap?.me.role === 'dispatch')
+    return <Members api={api} exit={() => manage(false)} />
   if (!snap)
     return (
       <main className="signin">
@@ -209,7 +269,7 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
                 'Sign in to see your pickup, shelter or collection centre.'}
           </p>
           {!signed && !status.startsWith('Opening') && (
-            <button className="primary" onClick={login}>
+            <button className="primary" onClick={startLogin}>
               Sign in <LogIn size={19} />
             </button>
           )}
@@ -234,7 +294,17 @@ export function Live({ App }: { App: ComponentType<{ live?: Session }> }) {
     <>
       <App
         key={snap.v}
-        live={{ ...snap, submit, busy, blocked: !!failure, logout }}
+        live={{
+          ...snap,
+          submit,
+          busy,
+          blocked: !!failure,
+          logout,
+          members:
+            community && snap.me.role === 'dispatch'
+              ? () => manage(true)
+              : undefined,
+        }}
       />
       {failure ? (
         <button className="liveError" onClick={refresh}>

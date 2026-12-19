@@ -13,7 +13,14 @@ import {
 } from 'lucide-react'
 import { draw, screen } from './draw'
 import { sites, dist, getData, lengthLabel, type Point } from './roads'
-import { start, names, type Place, type State, type Stop } from './model'
+import {
+  pickupStop,
+  start,
+  names,
+  type Place,
+  type State,
+  type Stop,
+} from './model'
 import { useTrip, usePosition, type Trip, type Position } from './trip'
 import './field.css'
 type Camera = { centre: Point; scale: number }
@@ -230,7 +237,9 @@ export function Field({
       {pins.map(({ place, i, x, y }) => {
         const centrePin = place === 'centre'
         const qty =
-          centrePin && !s.released ? 30 : route.find((r) => r.at === place)?.n
+          centrePin && !s.released
+            ? pickupStop(s).n
+            : route.find((r) => r.at === place)?.n
         const leftwards = x > w * 0.54
         const crowded = pins.some(
           (other) =>
@@ -370,7 +379,7 @@ export function Field({
               {hasGps
                 ? 'To ' + display
                 : !s.released
-                  ? 'Udaan to Asha'
+                  ? 'Udaan to ' + display
                   : 'To ' + display}
             </strong>
             {distance != null && (

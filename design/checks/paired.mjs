@@ -12,13 +12,13 @@ const aws=new DynamoDBClient(config)
 const TableName='kindways-app'
 const db=dynamo(TableName,config)
 const api=service(db)
-const browser=await chromium.launch()
+const browser=await chromium.launch({args:['--disable-background-networking','--disable-component-update','--disable-sync','--host-resolver-rules=MAP * ~NOTFOUND']})
 const errors=[],requests=[]
 const pageContent=readFileSync('preview/KindWays.html','utf8').replace('<head>','<head><meta name="kw-client" content="fixture"><meta name="kw-host" content="https://fixture.invalid">')
 const origin='https://kw.invalid'
 let lost=false
 async function connect(name){
- const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'})
+ const page=await browser.newPage({offline:true,serviceWorkers:'block',viewport:{width:390,height:844},reducedMotion:'reduce'})
  page.setDefaultTimeout(14000)
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(login=>sessionStorage.setItem('kw.access',login),name)
