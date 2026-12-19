@@ -37,12 +37,14 @@ export const lengthLabel = (m: number) =>
   m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km'
 type Edge = [number, number]
 type Tree = { cost: Float64Array; next: Int32Array; target: number }
-const trees = new Map<Place, Tree>()
+export type StopsMap = typeof sites
+const trees = new Map<string, Tree>()
 let reverse: Edge[][] | undefined
 // Run Dijkstra once per destination on the reversed car graph. GPS fixes only
 // need a projection onto a nearby reachable edge and a walk down the next array.
-function tree(site: Place) {
-  const old = trees.get(site)
+function tree(point: Point) {
+  const key = point.join(',')
+  const old = trees.get(key)
   if (old) return old
   if (!reverse) {
     const adj: Edge[][] = points.map(() => [])
@@ -59,7 +61,7 @@ function tree(site: Place) {
   }
   const cost = new Float64Array(points.length).fill(Infinity),
     next = new Int32Array(points.length).fill(-1)
-  const target = points.findIndex((p) => dist(p, sites[site].point) === 0)
+  const target = points.findIndex((p) => dist(p, point) === 0)
   if (target < 0) throw Error('Map and stop configuration do not match')
   const heap: Edge[] = [[target, 0]]
   cost[target] = 0
@@ -94,12 +96,16 @@ function tree(site: Place) {
     }
   }
   const result = { cost, next, target }
-  trees.set(site, result)
+  trees.set(key, result)
   return result
 }
-export function routeFrom(p: Point, site: Place): Leg | null {
+export function routeFrom(
+  p: Point,
+  site: Place,
+  locations: StopsMap = sites,
+): Leg | null {
   if (!inArea(p)) return null
-  const { cost, next } = tree(site)
+  const { cost, next } = tree(locations[site].point)
   let nearest = 120,
     seconds = Infinity,
     start = -1,

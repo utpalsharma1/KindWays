@@ -2,6 +2,24 @@
 
 KindWays coordinates a practice winter relief delivery of 30 blankets from Udaan Centre. Two volunteers can try to take the same bundle. If the first shelter needs fewer blankets, dispatch can offer one extra stop. The driver decides whether to take the detour.
 
+## Explore without an account
+
+[Open the playground](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/#demo) · [Take the one-minute walkthrough](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/#try) · [Open the signed-in workspace](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/)
+
+**Try the hard part in five steps**
+
+1. Choose **Try both claims**. Riya goes first. Rahul’s attempt is blocked. At Udaan, 30 of 60 blankets are reserved and 30 remain available.
+2. As Imran, confirm pickup of 30. As the driver, choose **Change need as Meera**. Try a donation and save the new count of 10.
+3. As Neha, compare **Original** and **Proposed** on the map. Send the route to Riya. Accept the extra stop, or decline and return the surplus to Udaan.
+4. Report each handover as the driver and enter the physical count as the receiving shelter. Check the quantities in **Activity** and the stock summary.
+5. Choose another request. The other shelters and remaining stock are still there. Use **Switch role** to try Rahul, add a donation as Imran, or change a request as any of the five caretakers.
+
+**Scenarios** starts a new example. Jump to a donation, two competing claims, a closure, a 30-versus-25 discrepancy or a shift change with two missing counts. On phones the menu also opens requests, activity and reset. Undo and role switching are for practice only.
+
+The guest playground uses [the same delivery transitions](design/model.ts) with [an in-memory practice roster and inventory](design/practice.ts). It starts with 60 blankets and requests for 100. Each trip serves one primary shelter and at most one preselected alternate. Finish a trip and resolve open cases before starting the next. The map uses fictional stops on a bundled Haldwani road network. It does not track live volunteers. The guest page issues no delivery requests, uses no sign-in credentials and resets on reload.
+
+The two claims in the playground are sequential. The AWS-backed two-device test below demonstrates simultaneous attempts with authenticated volunteers. Only the signed-in workspace uses Cognito, API Gateway authorization and DynamoDB transactions for shared delivery state.
+
 ## Try a delivery in about a minute
 
 [Open the interactive walkthrough](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/#try) or [sign in to the team workspace](https://jbvodyph8g.execute-api.ap-south-1.amazonaws.com/).
@@ -53,12 +71,13 @@ npm.cmd ci
 npx.cmd playwright install chromium
 npm.cmd run review
 npm.cmd run test:tour
+node checks/playground.mjs
 npm.cmd run test:service
 node --experimental-strip-types checks/onboarding.mjs
 npm.cmd run package:aws
 ```
 
-The walkthrough test runs both routes at four viewport sizes, checks keyboard input, scans selected phone screens for accessibility issues and rejects extra network requests. With KW_SITE set to the test stack URL, run `node checks/tour.mjs --published` after packaging to check that AWS serves the same build under its content security policy.
+The playground test covers role switching, multiple trips, returns, disputes, a donation, reset and isolation. With `KW_SITE` set, use `node checks/playground.mjs --published` to compare the public build with the local one. The walkthrough test runs both routes at four viewport sizes, checks keyboard input, scans selected phone screens for accessibility issues and rejects extra network requests. With KW_SITE set to the test stack URL, run `node checks/tour.mjs --published` after packaging to check that AWS serves the same build under its content security policy.
 
 The onboarding browser test uses simulated authentication and in-memory storage. It covers the signup redirect, role request, coordinator approval, pickup, recount and two receipts. A real verification email still requires a live signup.
 

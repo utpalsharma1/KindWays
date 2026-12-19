@@ -132,6 +132,7 @@ export function useTrip(
   s: State,
   route: Stop[],
   point?: Point,
+  locations = sites,
 ): Trip | undefined {
   const key = route.map((r) => r.at).join(',')
   const before = !s.released
@@ -145,7 +146,7 @@ export function useTrip(
         : 'seva')
   return useMemo(() => {
     if (!enabled) return
-    const origin = point || sites[from].point
+    const origin = point || locations[from].point
     const approaching = before && !!point
     const stops = route.map((r) => r.at)
     if (approaching) stops.unshift('centre')
@@ -154,16 +155,16 @@ export function useTrip(
       total = 0,
       known = true
     for (const at of stops) {
-      const leg = routeFrom(start, at)
+      const leg = routeFrom(start, at, locations)
       if (!leg) known = false
       total += leg?.seconds || 0
       steps.push({ at, leg, minutes: known ? Math.ceil(total / 60) : null })
-      start = sites[at].point
+      start = locations[at].point
       total += at === 'centre' ? 300 : 180
     }
     const direct =
       stops.includes('seva') && stops.includes('asha')
-        ? routeFrom(origin, 'asha')
+        ? routeFrom(origin, 'asha', locations)
         : null
     const via = steps.find((x) => x.at === 'asha')?.minutes
     return {
@@ -176,5 +177,5 @@ export function useTrip(
           ? Math.max(0, via - Math.ceil(direct.seconds / 60))
           : null,
     }
-  }, [enabled, from, before, key, point])
+  }, [enabled, from, before, key, point, locations])
 }

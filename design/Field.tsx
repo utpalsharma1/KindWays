@@ -35,8 +35,12 @@ export function Field({
   onPreview,
   onStop,
   allowLocation = true,
+  locations = sites,
+  labels = names,
 }: {
   allowLocation?: boolean
+  locations?: typeof sites
+  labels?: typeof names
   s: State
   route: Stop[]
   trip: Trip
@@ -60,7 +64,7 @@ export function Field({
   if (!s.released) marks.unshift('centre')
   const cloud = [
     origin,
-    ...marks.map((at) => sites[at].point),
+    ...marks.map((at) => locations[at].point),
     ...steps.flatMap((x) => x.leg?.path || []),
   ]
   const xs = cloud.map((p) => p[0]),
@@ -93,11 +97,10 @@ export function Field({
   const [px, py] = xy(origin)
   const first = steps[0]
   const leg = first?.leg
-  const display =
-    first?.at === 'centre' ? 'Udaan' : first?.at === 'seva' ? 'Seva' : 'Asha'
+  const display = first ? labels[first.at].split(' ')[0] : 'Udaan'
   const distance = leg?.metres
   const pins = marks.map((place, i) => {
-    const [x, y] = xy(sites[place].point)
+    const [x, y] = xy(locations[place].point)
     return { place, i, x, y }
   })
   const command = (z: number, dx = 0, dy = 0) => {
@@ -238,7 +241,7 @@ export function Field({
         const centrePin = place === 'centre'
         const qty =
           centrePin && !s.released
-            ? pickupStop(s).n
+            ? (route[0]?.n ?? pickupStop(s).n)
             : route.find((r) => r.at === place)?.n
         const leftwards = x > w * 0.54
         const crowded = pins.some(
@@ -253,7 +256,7 @@ export function Field({
           <button
             className={'fieldPin ' + place + ' ' + side}
             key={place}
-            aria-label={'View stop details for ' + names[place]}
+            aria-label={'View stop details for ' + labels[place]}
             onClick={() => onStop(place)}
             style={{ left: x, top: y }}
             tabIndex={x < 0 || x > w || y < 0 || y > h ? -1 : 0}
@@ -267,8 +270,7 @@ export function Field({
             </span>
             {!compact && (
               <b>
-                {centrePin ? 'Udaan' : place === 'asha' ? 'Asha' : 'Seva'} ·{' '}
-                {qty}
+                {labels[place].split(' ')[0]} · {qty}
               </b>
             )}
           </button>

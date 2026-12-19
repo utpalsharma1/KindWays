@@ -70,20 +70,29 @@ export function Welcome({
             Every blanket <em>counts.</em>
           </h1>
           <p>
-            Two volunteers. One pickup. Help Riya get 30 blankets to the
-            shelters that still need them.
+            Pick up blankets in Haldwani. When a shelter’s needs change, help
+            the driver find a new home for every spare blanket.
           </p>
-          <button
-            className="primary"
-            onClick={() => {
-              location.hash = 'try'
-            }}
-          >
-            Try a delivery <ArrowRight size={20} />
-          </button>
-          <small>
-            <Clock3 size={15} /> About a minute &middot; No sign-in needed
-          </small>
+          <div className="pgLaunch">
+            <button
+              className="primary"
+              onClick={() => {
+                location.hash = 'demo'
+              }}
+            >
+              Explore demo <ArrowRight size={20} />
+            </button>
+            <button
+              className="pgQuick"
+              onClick={() => {
+                location.hash = 'try'
+              }}
+            >
+              <Clock3 size={17} />
+              Try a delivery
+            </button>
+          </div>
+          <small>Free play or a 1-minute walkthrough · No sign-in needed</small>
         </div>
         <div className="kwPoster">
           <WinterRoad />

@@ -2196,9 +2196,11 @@ function App({ live }: { live?: Session }) {
     </FieldTrip.Provider>
   )
 }
+import { Playground } from './Playground'
 function isTour() {
   const params = new URLSearchParams(location.search)
-  return location.hash === '#try' && !params.has('code') && !params.has('error')
+  if (params.has('code') || params.has('error')) return ''
+  return ['#demo', '#try'].includes(location.hash) ? location.hash : ''
 }
 function Root() {
   const [tour, setTour] = useState(isTour)
@@ -2209,9 +2211,10 @@ function Root() {
   }, [])
   function exit() {
     history.replaceState(null, '', location.pathname + location.search)
-    setTour(false)
+    setTour('')
     window.scrollTo(0, 0)
   }
+  if (tour === '#demo') return <Playground exit={exit} />
   if (tour) return <Tour exit={exit} />
   return connected ? <Live App={App} /> : <App />
 }
