@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: KindWays Phase 1 only. Bootstrap once in Mumbai with an authorized IAM operator.
+Rules:
+  MumbaiOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', ap-south-1]
+        AssertDescription: Select Mumbai for KindWays.
+Resources:
+  Runtime:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: kindways-probe-runtime
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ProbeOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/kindways-probe'
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/kindways-probe:log-stream:*'
+  OperatorGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: kindways-probe-operators
+      Policies:
+        - PolicyName: KindWaysProbe
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: LocalBrowserLogin
+                Effect: Allow
+                Action: [signin:AuthorizeOAuth2Access, signin:CreateOAuth2Token]
+                Resource: !Sub 'arn:aws:signin:${AWS::Region}:${AWS::AccountId}:oauth2/public-client/localhost'
+              - Sid: CheckFreePlan
+                Effect: Allow
+                Action: freetier:GetAccountPlanState
+                Resource: '*'
+              - Sid: Stack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateStack
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DeleteStack
+                Resource: !Sub 'arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/kindways-probe/*'
+              - Sid: PassOnlyProbeRuntime
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt Runtime.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Sid: ProbeFunction
+                Effect: Allow
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:InvokeFunction
+                  - lambda:DeleteFunction
+                  - lambda:ListTags
+                  - lambda:TagResource
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:kindways-probe'
+              - Sid: ProbeTable
+                Effect: Allow
+                Action:
+                  - dynamodb:CreateTable
+                  - dynamodb:DescribeTable
+                  - dynamodb:DescribeContinuousBackups
+                  - dynamodb:DescribeTimeToLive
+                  - dynamodb:ListTagsOfResource
+                  - dynamodb:TagResource
+                  - dynamodb:DeleteTable
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/kindways-probe'
+              - Sid: ProbeLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:TagResource
+                  - logs:ListTagsForResource
+                  - logs:TagLogGroup
+                  - logs:ListTagsLogGroup
+                  - logs:DeleteLogGroup
+                Resource:
+                  - !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/kindways-probe'
+                  - !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/kindways-probe:*'
+              - Sid: ReadLogGroupMetadata
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region

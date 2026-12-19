@@ -1,0 +1,428 @@
+.city.field {
+  background: #edeae4;
+  position: relative;
+  container-type: size;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 220px;
+}
+.city.field.fieldFull {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: 100%;
+  height: 100dvh;
+}
+.field canvas,
+.field .kwLines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.field canvas:active {
+  cursor: grabbing;
+}
+.kwLines,
+.kwGps,
+.kwStart {
+  pointer-events: none;
+}
+.fieldPin {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  z-index: 2;
+}
+.fieldPin > span {
+  border: 3px solid white;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  background: #4528ab;
+  color: white;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 9px #2c195b55;
+}
+.fieldPin.centre > span {
+  background: #bc3c14;
+}
+.fieldPin.seva > span {
+  background: #007564;
+}
+.fieldPin > b {
+  position: absolute;
+  font-size: 13px;
+  white-space: nowrap;
+  background: white;
+  box-shadow: 0 2px 8px #382c5030;
+  padding: 6px 10px;
+  border-radius: 10px;
+  pointer-events: none;
+  color: #272038;
+}
+.fieldPin.west > b {
+  right: 100%;
+}
+.fieldPin.east > b {
+  left: 100%;
+}
+.fieldPin:hover,
+.fieldPin:focus-visible {
+  z-index: 5;
+}
+.kwStart,
+.kwGps {
+  width: 18px;
+  height: 18px;
+  position: absolute;
+  background: #372462;
+  border: 4px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 7px #36235d77;
+  translate: -50% -50%;
+  z-index: 3;
+}
+.kwGps {
+  background: #1666e5;
+  border: 3px solid white;
+  width: 19px;
+  height: 19px;
+}
+.kwGps i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #1975ff24;
+  border: 1px solid #1666e566;
+}
+.kwTop,
+.kwZoom,
+.kwBottom,
+.kwInfo {
+  position: absolute;
+  z-index: 5;
+  --edge: 18px;
+}
+.kwTop {
+  top: var(--edge);
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+.kwTop > *,
+.kwZoom,
+.kwStats,
+.kwInfo,
+.kwStatus {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 15px;
+  background: white;
+  box-shadow:
+    0 2px 12px #32245620,
+    0 1px 2px #33255820;
+  padding: 4px;
+  font-size: 14px;
+}
+.kwTop button,
+.kwZoom button {
+  height: 40px;
+  min-width: 40px;
+  padding: 0 11px;
+  border-radius: 11px;
+  gap: 6px;
+}
+.kwTop .kwTown {
+  padding: 0 15px;
+  gap: 6px;
+}
+.kwTop button:hover,
+.kwZoom button:hover {
+  background: #f3f0ff;
+}
+.kwTop button[aria-pressed='true'],
+.kwZoom button[aria-pressed='true'] {
+  background: #5934ca;
+  color: white;
+}
+.kwTop .active {
+  background: #eaf3ff;
+  color: #164f9a;
+}
+.kwZoom {
+  right: var(--edge);
+  bottom: 28px;
+  flex-direction: column;
+}
+.kwZoom svg {
+  width: 18px;
+}
+.kwBottom {
+  bottom: 7px;
+  left: var(--edge);
+  max-width: calc(100% - 86px);
+}
+.kwStats,
+.kwStatus {
+  padding: 12px 15px;
+  gap: 10px;
+  text-align: left;
+  line-height: 1.35;
+  color: #27203d;
+}
+.kwStats span {
+  color: #5736b3;
+  font-weight: 700;
+}
+.kwCredit {
+  margin-top: 6px;
+  font-size: 11px;
+  background: #ffffffed;
+  padding: 1px 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 5px;
+  width: max-content;
+}
+.kwCredit a,
+.kwCredit button {
+  color: #443c57;
+}
+.kwCredit button {
+  min-height: 24px;
+  text-decoration: underline;
+}
+.kwInfo {
+  inset: auto auto 12px 12px;
+  max-height: calc(100% - 24px);
+  width: min(370px, 100% - 24px);
+  padding: 18px;
+  display: block;
+  font-size: 13px;
+  overflow: auto;
+  z-index: 6;
+}
+.kwInfo p {
+  margin: 9px 0;
+}
+.kwInfo button {
+  color: #5132b0;
+  min-height: 30px;
+}
+.kwInfo button:first-child {
+  float: right;
+  width: 34px;
+}
+@container (width < 550px) or (height < 400px) {
+  .kwTop,
+  .kwBottom,
+  .kwZoom {
+    --edge: 9px;
+  }
+  .kwTop > *,
+  .kwZoom {
+    font-size: 12px;
+    padding: 2px;
+    border-radius: 12px;
+  }
+  .kwTop button,
+  .kwZoom button {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 8px;
+  }
+  .kwTop .kwTown {
+    padding: 0 10px;
+  }
+  .kwZoom {
+    bottom: 18px;
+  }
+  .kwStats,
+  .kwStatus {
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    gap: 7px;
+  }
+  .kwCredit {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  .kwBottom {
+    bottom: 2px;
+    max-width: calc(100% - 60px);
+  }
+  .fieldPin > span {
+    width: 29px;
+    height: 29px;
+    border-width: 2px;
+    font-size: 13px;
+  }
+  .fieldPin > b {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}
+@container (width < 380px) {
+  .kwTools span {
+    display: none;
+  }
+  .kwStats {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kwGps {
+    transition:
+      left 0.45s linear,
+      top 0.45s linear;
+  }
+  .kwStroke {
+    animation: kwDraw 0.65s ease-out;
+  }
+  .kwDashes {
+    animation: kwMove 3s linear infinite;
+  }
+  @keyframes kwDraw {
+    from {
+      stroke-dasharray: 0 1;
+    }
+    to {
+      stroke-dasharray: 1 1;
+    }
+  }
+  @keyframes kwMove {
+    from {
+      stroke-dashoffset: 22;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+.kwCredit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+@media (max-width: 900px) {
+  .city.field:not(.fieldFull) {
+    height: clamp(282px, 35dvh, 324px);
+  }
+  .field:not(.fieldFull) .kwBottom {
+    bottom: 22px;
+  }
+  .field:not(.fieldFull) .kwZoom {
+    bottom: 29px;
+  }
+  .field:not(.fieldFull) .kwInfo {
+    bottom: 26px;
+    max-height: calc(100% - 36px);
+  }
+}
+@media (max-width: 480px) and (max-height: 700px) {
+  .city.field:not(.fieldFull) {
+    height: 276px;
+  }
+}
+
+.mapPractice {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  min-height: 100dvh;
+}
+.practiceTitle,
+.mapPractice > section:last-child {
+  width: min(100%, 760px);
+  margin: auto;
+  padding: 18px;
+}
+.practiceTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.practiceTitle button {
+  flex-shrink: 0;
+  min-height: 40px;
+  color: #5428b7;
+}
+.mapPractice > section:last-child p {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.mapPractice .city.field:not(.fieldFull) {
+  height: clamp(395px, 65dvh, 860px);
+  flex-grow: 1;
+}
+.practice .tryMap {
+  font-size: 12px;
+  padding: 0 8px;
+  min-height: 25px;
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .maplayout:has(.field) .panel {
+    padding-top: 12px;
+    gap: 11px;
+  }
+  .maplayout:has(.field) .pick {
+    margin-top: 7px;
+    padding: 10px 12px;
+  }
+  .maplayout:has(.field) .note {
+    padding: 10px 12px;
+  }
+  .maplayout:has(.field) .stop {
+    padding: 6px 0;
+    min-height: 59px;
+  }
+  .maplayout:has(.field) .hero.art {
+    padding: 12px 16px;
+  }
+  .maplayout:has(.field) .footinfo {
+    min-height: 41px;
+  }
+  .maplayout:has(.field) .hero.art p {
+    margin-top: 5px;
+  }
+  .maplayout:has(.field) .stops {
+    padding-top: 3px;
+  }
+}
+@container (width < 380px) {
+  .kwTools button:first-child span {
+    display: inline;
+    font-size: 11px;
+  }
+  .kwTools button:first-child svg {
+    display: none;
+  }
+}
+@container (width < 315px) {
+  .kwTools button:first-child span {
+    display: none;
+  }
+  .kwTools button:first-child svg {
+    display: block;
+  }
+}

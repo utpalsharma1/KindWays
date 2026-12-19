@@ -1,0 +1,24 @@
+.aws/
+.aws-sam/
+samconfig.toml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+dist/
+coverage/
+*.log
+.venv/
+__pycache__/
+
+# Local sign-in and development files
+*.pfx
+*.p12
+*.local
+*.session
+*credentials*.csv
+*signins*/
+.aws-login/
+*.zip

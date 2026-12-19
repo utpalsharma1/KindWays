@@ -1,0 +1,99 @@
+.signin {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 22% 12%, #fff0d9, transparent 60%), #f3f1ff;
+  padding: 20px;
+  min-height: 100dvh;
+}
+.signin section {
+  width: min(100%, 425px);
+  background: white;
+  padding: clamp(22px, 5vw, 42px);
+  border-radius: 28px;
+  box-shadow: 0 18px 70px #44245512;
+}
+.signin h1 {
+  font-size: clamp(34px, 5vw, 46px);
+  margin: 46px 0 16px;
+  max-width: 12ch;
+}
+.signin p {
+  margin: 0 0 28px;
+  color: #574e67;
+}
+.signin small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28px;
+  color: #5e536d;
+  font-size: 12px;
+}
+.livePerson {
+  display: grid;
+  line-height: 1.3;
+  font-size: 14px;
+}
+.livePerson small {
+  color: #5e536d;
+}
+.liveError {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: #312942;
+  color: #fff;
+  padding: 12px;
+  border-radius: 12px;
+  width: min(95vw, 430px);
+}
+.practice {
+  text-align: center;
+  font-weight: 570;
+  color: #483399;
+  background: #f1edff;
+  line-height: 26px;
+  font-size: 12px;
+}
+.practice + main.maplayout {
+  --height: calc(100dvh - var(--header) - 26px);
+}
+@media (max-width: 550px) {
+  .livePerson small {
+    display: none;
+  }
+  .livePerson {
+    font-size: 12px;
+  }
+  .practice {
+    font-size: 11px;
+  }
+  .tools:has(.livePerson) {
+    gap: 6px;
+  }
+  .tools:has(.livePerson) .demo {
+    padding: 0 9px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+}
+@media (max-width: 359px) {
+  .tools:has(.livePerson) {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 4px;
+  }
+  .brand svg {
+    width: 25px;
+  }
+  .practice {
+    font-size: 10px;
+  }
+}

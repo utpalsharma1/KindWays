@@ -1,0 +1,36 @@
+{
+  "name": "kindways-design",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node checks/export.mjs",
+    "package:aws": "npm run build && node server/build.mjs",
+    "test:service": "node --experimental-strip-types checks/backend.mjs && node --experimental-strip-types checks/paired.mjs",
+    "test:cloud": "node checks/cloud.mjs",
+    "test": "node --experimental-strip-types --test checks/*.test.mjs",
+    "review": "npm run build && npm test && node checks/render.mjs && node checks/flows.mjs && node checks/gallery.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "lucide-react": "^0.561.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

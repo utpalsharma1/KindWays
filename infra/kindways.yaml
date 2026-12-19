@@ -1,0 +1,188 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: KindWays synthetic shared test. Private API and sign-in page. Deploy in Mumbai.
+Rules:
+  Mumbai:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', ap-south-1]
+        AssertDescription: Choose Mumbai.
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: kindways-app
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/kindways-app
+      RetentionInDays: 3
+  Runtime:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SingleTable
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+                Resource: !GetAtt Table.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Logs.Arn
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: kindways-app
+      ProtocolType: HTTP
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: kindways-app
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameConfiguration:
+        CaseSensitive: false
+      UserPoolTier: LITE
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: admin_only
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 14
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+  Domain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref Pool
+      Domain: !Sub 'kindways-${Api}'
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      ClientName: KindWaysBrowser
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub '${Api.ApiEndpoint}/']
+      LogoutURLs: [!Sub '${Api.ApiEndpoint}/']
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 60
+      TokenValidityUnits: {AccessToken: minutes}
+  Auth:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Api
+      Name: kindways-accounts
+      AuthorizerType: JWT
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Audience: [!Ref Client]
+        Issuer: !GetAtt Pool.ProviderURL
+  App:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: kindways-app
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Role: !GetAtt Runtime.Arn
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE: !Ref Table
+          CLIENT: !Ref Client
+          ISSUER: !GetAtt Pool.ProviderURL
+          AUTH_HOST: !Sub 'https://${Domain}.auth.${AWS::Region}.amazoncognito.com'
+      Code:
+        ZipFile: |
+          exports.handler=async()=>({statusCode:503,body:'KindWays installation pending.'})
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref App
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/*'
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt App.Arn
+      PayloadFormatVersion: '2.0'
+  Home:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /'
+      Target: !Sub 'integrations/${Integration}'
+  State:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /state'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [openid]
+      Target: !Sub 'integrations/${Integration}'
+  Commands:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /commands'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [openid]
+      Target: !Sub 'integrations/${Integration}'
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 6
+        ThrottlingBurstLimit: 12
+  PublishAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: KindWaysAppPublisher
+      Users: [kindways-deployer]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [lambda:UpdateFunctionCode, lambda:GetFunctionConfiguration]
+            Resource: !GetAtt App.Arn
+          - Effect: Allow
+            Action: [cognito-idp:AdminCreateUser]
+            Resource: !GetAtt Pool.Arn
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks]
+            Resource: !Ref AWS::StackId
+Outputs:
+  Site:
+    Value: !Sub '${Api.ApiEndpoint}/'
+  PoolId:
+    Value: !Ref Pool
+  Function:
+    Value: !Ref App

@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable KindWays access check using synthetic data and no public endpoint.
+Rules:
+  MumbaiOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', ap-south-1]
+        AssertDescription: Select Mumbai for KindWays.
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: kindways-probe
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/kindways-probe
+      RetentionInDays: 1
+  Probe:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: kindways-probe
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !Sub 'arn:aws:iam::${AWS::AccountId}:role/kindways-probe-runtime'
+      Timeout: 12
+      MemorySize: 128
+      Environment:
+        Variables:
+          TABLE: !Ref Table
+      Code:
+        ZipFile: |
+          const { DynamoDBClient, TransactWriteItemsCommand, TransactGetItemsCommand } =
+            require('@aws-sdk/client-dynamodb');
+          const { randomUUID } = require('node:crypto');
+          const db = new DynamoDBClient({});
+          exports.handler = async () => {
+            const TableName = process.env.TABLE;
+            const run = randomUUID();
+            const key = name => ({ pk: { S: run + '#' + name } });
+            const put = name => ({ Put: { TableName, Item: key(name),
+              ConditionExpression: 'attribute_not_exists(pk)' } });
+            const guard = { ConditionCheck: { TableName, Key: key('claimed'),
+              ConditionExpression: 'attribute_not_exists(pk)' } };
+            const write = (...items) => db.send(new TransactWriteItemsCommand({ TransactItems: items }));
+            await write(guard, put('ready'));
+            await write(put('claimed'), put('first'));
+            try {
+              await write(guard, put('second'));
+              throw new Error('Duplicate claim was accepted');
+            } catch (e) {
+              if (e.name !== 'TransactionCanceledException' ||
+                  e.CancellationReasons?.[0]?.Code !== 'ConditionalCheckFailed') throw e;
+            }
+            const { Responses } = await db.send(new TransactGetItemsCommand({
+              TransactItems: ['ready','claimed','first','second'].map(name =>
+                ({ Get: { TableName, Key: key(name) } }))
+            }));
+            if (Responses.map(r => Number(Boolean(r.Item))).join('') !== '1110')
+              throw new Error('Unexpected transaction state');
+            console.info('KindWays probe passed');
+            return { committed: 1, duplicateRejected: true, partialWrite: false };
+          };

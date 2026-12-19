@@ -1,0 +1,79 @@
+.logo-customizable {
+  display: block;
+  margin: 0 auto;
+  max-width: 57%;
+  max-height: 88px;
+}
+.banner-customizable {
+  padding: 24px 0px 24px 0px;
+  background-color: #FFF0DF;
+}
+.background-customizable {
+  background-color: #FFFFFF;
+  font-family: "Segoe UI", Arial, sans-serif;
+  border-radius: 20px;
+  box-shadow: 0 10px 34px rgba(40,26,92,0.14), 0 0 0 100vmax #F3F1FF;
+}
+.textDescription-customizable {
+  padding-top: 10px;
+  font-weight: 600;
+  padding-bottom: 18px;
+  display: block;
+  font-size: 16px;
+  color: #252139;
+}
+.label-customizable {
+  font-weight: 600;
+  color: #252139;
+}
+.inputField-customizable {
+  width: 100%;
+  height: 48px;
+  margin-bottom: 14px;
+  font-size: 16px;
+  border-radius: 10px;
+  box-shadow: none;
+  color: #252139;
+  background-color: #FFFFFF;
+  border: 1px solid #888397;
+}
+.inputField-customizable:focus {
+  border-color: #5934CA;
+  outline: 2px solid #5934CA;
+  outline-offset: 1px;
+}
+.submitButton-customizable {
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 12px;
+  margin: 10px 0px 10px 0px;
+  height: 50px;
+  width: 100%;
+  color: #FFFFFF;
+  background-color: #5934CA;
+  border-color: #5934CA;
+}
+.submitButton-customizable:hover {
+  color: #FFFFFF;
+  background-color: #4624AB;
+  border-color: #4624AB;
+}
+.redirect-customizable {
+  text-align: center;
+}
+.errorMessage-customizable {
+  margin: 12px 0px 12px 0px;
+  padding: 12px;
+  font-size: 15px;
+  width: 100%;
+  background: #FFF2EB;
+  border: 1px solid #B44117;
+  color: #872B0C;
+  box-sizing: border-box;
+}
+.passwordCheck-valid-customizable {
+  color: #176643;
+}
+.passwordCheck-notValid-customizable {
+  color: #A33318;
+}
